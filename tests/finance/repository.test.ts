@@ -139,12 +139,12 @@ describe('seedDefaultData', () => {
     expect(buckets.find(b => b.isSavings)?.allowOverbudget).toBe(true)
   })
 
-  it('14 kategori final: 10 expense + 4 income, ikon Lucide', async () => {
+  it('15 kategori final: 11 expense + 4 income, ikon Lucide', async () => {
     const db = await openDatabase()
     await seedDefaultData(db)
     const cats = await categoryRepo.getAll(db)
-    expect(cats).toHaveLength(14)
-    expect(cats.filter(c => c.type === 'expense')).toHaveLength(10)
+    expect(cats).toHaveLength(15)
+    expect(cats.filter(c => c.type === 'expense')).toHaveLength(11)
     expect(cats.filter(c => c.type === 'income')).toHaveLength(4)
     expect(cats.some(c => c.name === 'Tabungan')).toBe(true)
     expect(cats.some(c => c.name === 'Hadiah')).toBe(true)

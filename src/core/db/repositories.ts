@@ -138,6 +138,7 @@ export const DEFAULT_CATEGORIES: Category[] = [
   { id: 'cat-tabungan',  name: 'Tabungan',    icon: 'piggy-bank',      color: '#DCEEE0', type: 'expense', isDefault: true },
   { id: 'cat-edukasi',   name: 'Edukasi',     icon: 'graduation-cap',  color: '#DDE9F7', type: 'expense', isDefault: true },
   { id: 'cat-lain-exp',  name: 'Lainnya',     icon: 'shapes',          color: '#ECE6DC', type: 'expense', isDefault: true },
+  { id: 'cat-iuran',     name: 'Iuran / Cicilan', icon: 'shield',       color: '#DCE7EB', type: 'expense', isDefault: true },
   { id: 'cat-gaji',      name: 'Gaji',        icon: 'briefcase',       color: '#DCEEE0', type: 'income',  isDefault: true },
   { id: 'cat-bonus',     name: 'Bonus',       icon: 'sparkles',        color: '#F8E9CE', type: 'income',  isDefault: true },
   { id: 'cat-freelance', name: 'Freelance',   icon: 'laptop',          color: '#DDE9F7', type: 'income',  isDefault: true },
@@ -149,6 +150,10 @@ export async function seedDefaultData(db: MoneeDB): Promise<void> {
   const [buckets, categories] = await Promise.all([tx.objectStore('buckets').count(), tx.objectStore('categories').count()])
   if (!buckets) for (const bucket of DEFAULT_BUCKETS) await tx.objectStore('buckets').put(bucket)
   if (!categories) for (const category of DEFAULT_CATEGORIES) await tx.objectStore('categories').put(category)
+  const categoriesStore = tx.objectStore('categories')
+  if (!await categoriesStore.get('cat-iuran')) {
+    await categoriesStore.put(DEFAULT_CATEGORIES.find(item => item.id === 'cat-iuran')!)
+  }
   await tx.done
 }
 

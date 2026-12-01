@@ -11,6 +11,8 @@ describe('bucket-only presentation with legacy data', () => {
     expect(defaultCategoryId(DEFAULT_CATEGORIES, 'expense', 'cat-gaji')).toBe('cat-lain-exp')
     expect(defaultCategoryId(DEFAULT_CATEGORIES, 'income')).toBe('cat-gaji')
     expect(defaultCategoryId(DEFAULT_CATEGORIES, 'savings_deposit')).toBe('cat-tabungan')
+    expect(defaultCategoryId(DEFAULT_CATEGORIES, 'iuran')).toBe('cat-iuran')
+    expect(defaultCategoryId(DEFAULT_CATEGORIES, 'expense', 'cat-iuran')).toBe('cat-lain-exp')
   })
   it('combines legacy categories in the same renamed bucket, net of refunds and excluding deleted entries', () => {
     const transactions: Transaction[] = [

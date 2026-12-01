@@ -39,7 +39,7 @@ describe('category persistence', () => {
 
     await saveCategory(db, customCategory)
 
-    expect(await categoryRepo.getAll(db)).toHaveLength(15)
+    expect(await categoryRepo.getAll(db)).toHaveLength(16)
     expect((await categoryRepo.getAll(db)).find(category => category.id === customCategory.id)).toEqual(customCategory)
   })
 
@@ -79,7 +79,7 @@ describe('category persistence', () => {
 
     await deleteCategory(db, customCategory.id)
 
-    expect(await categoryRepo.getAll(db)).toHaveLength(14)
+    expect(await categoryRepo.getAll(db)).toHaveLength(15)
     expect((await list()).some(category => category.id === customCategory.id)).toBe(false)
   })
 

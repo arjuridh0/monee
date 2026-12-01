@@ -18,7 +18,7 @@ export type Timestamp = number
 export type Id = string
 
 // --- Enums ----------------------------------------------------
-export type TxType = 'income' | 'expense' | 'savings_deposit' | 'savings_expense'
+export type TxType = 'income' | 'expense' | 'iuran' | 'savings_deposit' | 'savings_expense'
 export type SavingsSource = 'sisa' | 'allocation'
 export type MascotId = 'mochi' | 'luna' | 'bumi'
 
@@ -172,9 +172,14 @@ export interface BucketProgress {
 
 export interface BalanceState {
   totalIncome: Rupiah
+  /** Seluruh iuran periode ini. */
+  totalIuran: Rupiah
+  /** Pengeluaran termasuk iuran. */
   totalExpense: Rupiah
   totalSavingsDeposit: Rupiah
-  /** = income - expense(net) - deposit */
+  /** max(0, income - iuran); dasar jatah bucket. */
+  allocatable: Rupiah
+  /** = income - expense(net, termasuk iuran) - deposit */
   balance: Rupiah
 }
 

@@ -13,6 +13,7 @@ function netExpense(t: Transaction): number {
 
 export function calcBalance(txs: Transaction[]): BalanceState {
   let totalIncome = 0
+  let totalIuran = 0
   let totalExpense = 0
   let totalSavingsDeposit = 0
 
@@ -21,6 +22,10 @@ export function calcBalance(txs: Transaction[]): BalanceState {
     switch (t.type) {
       case 'income':
         totalIncome += t.amount
+        break
+      case 'iuran':
+        totalIuran += t.amount
+        totalExpense += t.amount
         break
       case 'expense':
         totalExpense += netExpense(t)
@@ -36,8 +41,10 @@ export function calcBalance(txs: Transaction[]): BalanceState {
 
   return {
     totalIncome,
+    totalIuran,
     totalExpense,
     totalSavingsDeposit,
+    allocatable: Math.max(0, totalIncome - totalIuran),
     balance: totalIncome - totalExpense - totalSavingsDeposit,
   }
 }

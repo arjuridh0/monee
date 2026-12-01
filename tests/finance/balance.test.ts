@@ -23,10 +23,40 @@ describe('balance (v2)', () => {
   it('tanpa transaksi -> semua nol', () => {
     expect(calcBalance([])).toEqual({
       totalIncome: 0,
+      totalIuran: 0,
       totalExpense: 0,
       totalSavingsDeposit: 0,
+      allocatable: 0,
       balance: 0,
     })
+  })
+
+  it('iuran mengurangi saldo dan dana bersih', () => {
+    const r = calcBalance([
+      tx('income', 10_000_000),
+      tx('iuran', 500_000, { categoryId: 'cat-iuran' }),
+    ])
+    expect(r.totalIuran).toBe(500_000)
+    expect(r.allocatable).toBe(9_500_000)
+    expect(r.totalExpense).toBe(500_000)
+    expect(r.balance).toBe(9_500_000)
+  })
+
+  it('beberapa iuran dijumlahkan dan yang deleted diabaikan', () => {
+    const r = calcBalance([
+      tx('income', 1_000_000),
+      tx('iuran', 100_000),
+      tx('iuran', 50_000),
+      tx('iuran', 900_000, { deleted: true }),
+    ])
+    expect(r.totalIuran).toBe(150_000)
+    expect(r.allocatable).toBe(850_000)
+  })
+
+  it('iuran lebih besar dari income -> dana bersih 0, saldo negatif', () => {
+    const r = calcBalance([tx('income', 100_000), tx('iuran', 150_000)])
+    expect(r.allocatable).toBe(0)
+    expect(r.balance).toBe(-50_000)
   })
 
   it('income saja -> saldo = income', () => {

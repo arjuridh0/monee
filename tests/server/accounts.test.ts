@@ -185,6 +185,17 @@ describe('Monee account sessions', () => {
     expect((await worker.fetch(await request('/api/sync', { cookie }), env).then(response => response.json())).changes).toEqual([])
   })
 
+  it('menerima transaksi iuran tanpa bucket', async () => {
+    const boot = await worker.fetch(await request('/auth/bootstrap', { subject: 'person-one' }), env)
+    const cookie = boot.headers.get('set-cookie')!.split(';')[0]!
+    const push = await worker.fetch(await request('/api/sync', { method: 'POST', cookie, body: {
+      changes: [{ opId: 'iuran-one', collection: 'transactions', id: 'tx-iuran', baseRevision: 0,
+        record: { id: 'tx-iuran', type: 'iuran', amount: 50_000, date: '2026-10-24', categoryId: 'cat-iuran', createdAt: 1, updatedAt: 1 } }],
+    } }), env)
+    expect(push.status).toBe(200)
+    expect(await push.json()).toMatchObject({ applied: ['iuran-one'] })
+  })
+
   it('extends an active session but rejects it after 30 days without activity', async () => {
     const bootstrap = await worker.fetch(await request('/auth/bootstrap', { subject: 'person-one' }), env)
     const cookie = bootstrap.headers.get('set-cookie')!.split(';')[0]!

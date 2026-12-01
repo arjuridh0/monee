@@ -184,7 +184,7 @@ function validRecord(collection: string, record: Record<string, unknown>): boole
       return validName(record.name) && record.name.length <= 64 && boundedString(record.icon, 64)
         && validColor(record.color) && ['income', 'expense'].includes(String(record.type)) && typeof record.isDefault === 'boolean'
     case 'transactions':
-      return ['income', 'expense', 'savings_deposit', 'savings_expense'].includes(String(record.type))
+      return ['income', 'expense', 'iuran', 'savings_deposit', 'savings_expense'].includes(String(record.type))
         && safeInteger(record.amount, 1) && validDate(record.date) && validTimestamp(record.createdAt)
         && validTimestamp(record.updatedAt) && (record.note === undefined || typeof record.note === 'string' && record.note.length <= 500)
         && (record.categoryId === undefined || boundedString(record.categoryId, 160))

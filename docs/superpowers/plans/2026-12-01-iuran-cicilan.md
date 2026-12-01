@@ -26,6 +26,28 @@
 
 ---
 
+## Progress Eksekusi
+
+Perbarui tabel ini setiap satu task selesai dan sudah di-commit. Dipakai untuk melanjutkan kalau sesi berhenti.
+
+| Task | Status | Commit |
+|---|---|---|
+| 1. Tipe iuran dan balance | selesai | `6fbff6a` |
+| 2. Jatah dari dana bersih | berjalan | |
+| 3. Analytics kategori | berjalan | |
+| 4. Kategori sistem iuran | selesai | `d5a9061` |
+| 5. Presentasi transaksi | berjalan | |
+| 6. Validasi penyimpanan | berjalan | |
+| 7. Server menerima iuran | selesai | `6c8efba` |
+| 8. Validator backup | belum | |
+| 9. Form pengeluaran | belum | |
+| 10. Riwayat dan edit | belum | |
+| 11. Pengaturan iuran | berjalan | |
+| 12. Tes integrasi data | belum | |
+| 13. Dokumentasi dan verifikasi | belum | |
+
+---
+
 ### Task 1: Tipe iuran dan perhitungan saldo
 
 **Files:**

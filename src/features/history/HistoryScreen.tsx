@@ -69,9 +69,7 @@ function TransactionDetail({ transaction, onClose, locked }: { transaction: Tran
   const [current, setCurrent] = useState(transaction)
   const [mode, setMode] = useState<'view' | 'edit' | 'refund' | 'delete'>('view')
   const [amount, setAmount] = useState(String(transaction.amount))
-  const [type, setType] = useState<'income' | 'expense' | 'savings_deposit'>(
-    transaction.type === 'income' || transaction.type === 'savings_deposit' ? transaction.type : 'expense',
-  )
+  const [type, setType] = useState<Transaction['type']>(transaction.type)
   const [date, setDate] = useState(transaction.date)
   const [bucketId, setBucketId] = useState(transaction.bucketId ?? '')
   const [note, setNote] = useState(transaction.note ?? '')
@@ -80,9 +78,10 @@ function TransactionDetail({ transaction, onClose, locked }: { transaction: Tran
   const [busy, setBusy] = useState(false)
   const [phase, setPhase] = useState('idle')
   const currentBucket = buckets.find(item => item.id === current.bucketId)
+  const iuranName = categories.find(item => item.id === 'cat-iuran')?.name ?? 'Iuran / Cicilan'
   const editableBuckets = buckets.filter(item => !item.isSavings).sort((a, b) => a.sortOrder - b.sortOrder)
-  const selectableCategoryId = defaultCategoryId(categories, type, current.categoryId)
-  const selectableBucketId = type === 'savings_deposit' ? buckets.find(item => item.isSavings)?.id
+  const selectableCategoryId = type === 'iuran' ? 'cat-iuran' : defaultCategoryId(categories, type, current.categoryId)
+  const selectableBucketId = type === 'iuran' ? undefined : type === 'savings_deposit' ? buckets.find(item => item.isSavings)?.id
     : editableBuckets.some(item => item.id === bucketId) ? bucketId : editableBuckets[0]?.id
 
   async function saveEdit(event: React.FormEvent<HTMLFormElement>) {
@@ -94,13 +93,19 @@ function TransactionDetail({ transaction, onClose, locked }: { transaction: Tran
     }
     const selectedCategory = categories.find(item => item.id === selectableCategoryId)
     const selectedBucket = buckets.find(item => item.id === selectableBucketId)
-    if (!selectedCategory || (type === 'expense' && (!selectedBucket || selectedBucket.isSavings))) {
+    if (type !== 'iuran' && (!selectedCategory || (type === 'expense' && (!selectedBucket || selectedBucket.isSavings)))) {
       setError('Pilih bucket yang tersedia.'); return
     }
     if (!date || date > getToday()) { setError('ERR_DATE_INVALID — Tanggal transaksi tidak boleh di masa depan.'); return }
-    const updated: Transaction = { ...current, type, amount: amountValue, date, categoryId: selectedCategory.id, updatedAt: Date.now() }
-    if (type === 'income') delete updated.bucketId
-    else if (selectableBucketId) updated.bucketId = selectableBucketId
+    const updated: Transaction = { ...current, type, amount: amountValue, date, updatedAt: Date.now() }
+    if (type === 'iuran') {
+      updated.categoryId = 'cat-iuran'
+      delete updated.bucketId
+    } else {
+      updated.categoryId = selectedCategory!.id
+      if (type === 'income') delete updated.bucketId
+      else if (selectableBucketId) updated.bucketId = selectableBucketId
+    }
     delete updated.savingsSource
     updated.refundedAmount = type === 'expense' ? current.refundedAmount ?? 0 : 0
     if (note.trim()) updated.note = note.trim()
@@ -142,7 +147,7 @@ function TransactionDetail({ transaction, onClose, locked }: { transaction: Tran
   return <Dialog open title="Detail transaksi" onClose={() => { if (!busy && phase === 'idle') onClose() }} sheet>
     {mode === 'view' && <>
       <dl className="history-detail">
-        <div><dt>Jenis</dt><dd>{typeLabel(current.type)}</dd></div>
+        <div><dt>Jenis</dt><dd>{current.type === 'iuran' ? iuranName : typeLabel(current.type)}</dd></div>
         <div><dt>Nominal</dt><dd className="font-tabular">{rupiah(current.amount)}</dd></div>
         <div><dt>Tanggal</dt><dd>{displayDate(current.date, { day: 'numeric', month: 'long', year: 'numeric' })}</dd></div>
         {currentBucket && <div><dt>Bucket</dt><dd>{currentBucket.name}</dd></div>}
@@ -150,18 +155,18 @@ function TransactionDetail({ transaction, onClose, locked }: { transaction: Tran
         {(current.refundedAmount ?? 0) > 0 && <div><dt>Refund</dt><dd>{rupiah(current.refundedAmount ?? 0)}</dd></div>}
       </dl>
       {locked ? <p className="history-locked-note" role="status">Periode ini sudah ditutup. Transaksi hanya bisa dilihat.</p> : <div className="history-actions">
-        <Button variant="secondary" onClick={() => { setAmount(String(current.amount)); setType(current.type === 'income' || current.type === 'savings_deposit' ? current.type : 'expense'); setDate(current.date); setBucketId(current.bucketId ?? ''); setNote(current.note ?? ''); setMode('edit'); setError('') }}>Edit transaksi</Button>
+        <Button variant="secondary" onClick={() => { setAmount(String(current.amount)); setType(current.type); setDate(current.date); setBucketId(current.bucketId ?? ''); setNote(current.note ?? ''); setMode('edit'); setError('') }}>Edit transaksi</Button>
         {current.type === 'expense' && (current.refundedAmount ?? 0) < current.amount && <Button variant="secondary" onClick={() => { setMode('refund'); setError('') }}>Refund</Button>}
         <Button variant="ghost" onClick={() => { setMode('delete'); setError('') }}>Hapus transaksi</Button>
       </div>}
     </>}
     {mode === 'edit' && <form className="history-edit-form" onSubmit={event => { void saveEdit(event) }}>
-      <label htmlFor="history-edit-type">Jenis<select id="history-edit-type" value={type} disabled={busy} onChange={event => { setType(event.target.value as typeof type); setError('') }}>
+      {type !== 'iuran' && <label htmlFor="history-edit-type">Jenis<select id="history-edit-type" value={type} disabled={busy} onChange={event => { setType(event.target.value as typeof type); setError('') }}>
         <option value="income">Pemasukan</option><option value="expense">Pengeluaran</option><option value="savings_deposit">Setoran tabungan</option>
-      </select></label>
+      </select></label>}
       <TextField label="Nominal transaksi" type="number" inputMode="numeric" min="1" step="1" value={amount} onChange={event => { setAmount(event.target.value); setError('') }} />
       <DateField label="Tanggal transaksi" max={getToday()} value={date} disabled={busy} onChange={value => { setDate(value); setError('') }} />
-      {type !== 'income' && <label htmlFor="history-edit-bucket">Bucket<select id="history-edit-bucket" value={selectableBucketId} disabled={busy || type === 'savings_deposit'} onChange={event => setBucketId(event.target.value)}>
+      {type !== 'income' && type !== 'iuran' && <label htmlFor="history-edit-bucket">Bucket<select id="history-edit-bucket" value={selectableBucketId} disabled={busy || type === 'savings_deposit'} onChange={event => setBucketId(event.target.value)}>
         {type === 'savings_deposit' ? buckets.filter(item => item.isSavings).map(item => <option key={item.id} value={item.id}>{item.name}</option>) : editableBuckets.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
       </select></label>}
       <TextField label="Catatan transaksi" value={note} maxLength={200} onChange={event => setNote(event.target.value)} />
@@ -188,6 +193,7 @@ export function HistoryScreen() {
   const transactions = useMoneeStore(state => state.transactions)
   const buckets = useMoneeStore(state => state.buckets)
   const categories = useMoneeStore(state => state.categories)
+  const iuranName = categories.find(item => item.id === 'cat-iuran')?.name ?? 'Iuran / Cicilan'
   const profile = useMoneeStore(state => state.profile)
   const sweeps = useMoneeStore(state => state.sweeps)
   const [mode, setMode] = useState<PeriodMode>('month')
@@ -210,7 +216,9 @@ export function HistoryScreen() {
   const summary = calcBalance(periodTransactions)
   const visibleTransactions = periodTransactions.filter(transaction => {
     if (typeFilter !== 'all' && transaction.type !== typeFilter) return false
-    if (bucketFilter !== 'all' && transaction.bucketId !== bucketFilter) return false
+    if (bucketFilter === 'iuran') {
+      if (transaction.type !== 'iuran') return false
+    } else if (bucketFilter !== 'all' && transaction.bucketId !== bucketFilter) return false
     if (minimum && transaction.amount < Number(minimum)) return false
     if (maximum && transaction.amount > Number(maximum)) return false
     if (dateFrom && transaction.date < dateFrom) return false
@@ -288,6 +296,7 @@ export function HistoryScreen() {
         <label htmlFor="history-bucket">Bucket<select id="history-bucket" aria-label="Filter bucket" value={bucketFilter}
           onChange={event => setBucketFilter(event.target.value)}>
           <option value="all">Semua bucket</option>
+          <option value="iuran">{iuranName}</option>
           {buckets.map(bucket => <option key={bucket.id} value={bucket.id}>{bucket.name}</option>)}
         </select></label>
         <TextField label="Nominal minimum" type="number" min="0" value={minimum} onChange={event => setMinimum(event.target.value)} />

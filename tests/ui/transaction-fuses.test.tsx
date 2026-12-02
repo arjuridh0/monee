@@ -112,6 +112,18 @@ it('mencatat iuran tanpa bucket dan mengecilkan dana bersih', async () => {
   expect(iuran.categoryId).toBe('cat-iuran')
   expect(useMoneeStore.getState().snapshot?.balance.allocatable).toBe(990_000)
 })
+it('memfilter iuran dan membatasi edit ke nominal, tanggal, dan catatan', async () => {
+  await useMoneeStore.getState().addTransaction({ id: 'iuran', type: 'iuran', amount: 50_000, categoryId: 'cat-iuran', date: getToday(), createdAt: 2, updatedAt: 2 })
+  render(<HistoryScreen />)
+  fireEvent.click(screen.getByText('Filter transaksi'))
+  fireEvent.change(screen.getByLabelText('Filter bucket'), { target: { value: 'iuran' } })
+  expect(screen.getByRole('button', { name: /^Iuran \/ Cicilan/ })).toBeVisible()
+  expect(screen.queryByRole('button', { name: /^Pemasukan/ })).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: /^Iuran \/ Cicilan/ }))
+  fireEvent.click(screen.getByRole('button', { name: 'Edit transaksi' }))
+  expect(screen.queryByLabelText('Jenis', { selector: '#history-edit-type' })).not.toBeInTheDocument()
+  expect(screen.queryByLabelText('Bucket', { selector: '#history-edit-bucket' })).not.toBeInTheDocument()
+})
 it('cancels a destructive history fuse without writing the database', async () => {
   await useMoneeStore.getState().addTransaction({ id: 'expense', type: 'expense', amount: 10000, bucketId: 'bucket-needs', categoryId: 'cat-makan', note: 'Test lunch', date: getToday(), createdAt: 2, updatedAt: 2 })
   render(<HistoryScreen />)

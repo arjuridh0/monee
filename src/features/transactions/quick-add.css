@@ -24,3 +24,7 @@
 .quick-add-buckets progress::-webkit-progress-bar { background:var(--surface-3); }
 .quick-add-buckets progress::-webkit-progress-value { background:var(--accent); }
 .quick-add-buckets progress::-moz-progress-bar { background:var(--accent); }
+.quick-add-special { display:grid; gap:8px; }
+.quick-add-special::before { content:'Pengeluaran khusus'; font-size:13px; font-weight:800; }
+.quick-add-special button { display:grid; align-content:space-between; min-height:44px; min-width:0; padding:10px 12px; text-align:left; font-size:13px; border:1px solid var(--border-soft); background:var(--surface); border-radius:16px; color:inherit; cursor:pointer; }
+.quick-add-special button[aria-pressed=true] { border-color:var(--accent); background:var(--accent-soft); color:var(--accent-ink); }

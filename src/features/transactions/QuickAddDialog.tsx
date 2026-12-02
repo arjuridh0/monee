@@ -43,6 +43,7 @@ export function QuickAddDialog({ open, onClose, initialVoice = false }: QuickAdd
   const [kind, setKind] = useState<TransactionKind>('expense')
   const [amount, setAmount] = useState('')
   const [bucketId, setBucketId] = useState('')
+  const [iuran, setIuran] = useState(false)
   const [date, setDate] = useState(getToday())
   const [note, setNote] = useState('')
   const [error, setError] = useState('')
@@ -54,18 +55,20 @@ export function QuickAddDialog({ open, onClose, initialVoice = false }: QuickAdd
   const profile = useMoneeStore(state => state.profile)
   const period = getConfiguredPeriod(date, profile?.periodStartDay ?? 1, profile?.periodChanges)
   const periodTxs = transactions.filter(item => isInPeriod(item.date, period))
-  const progress = calcBucketProgress(buckets, calcBucketBudgets(buckets, calcBalance(periodTxs).totalIncome), periodTxs)
+  const progress = calcBucketProgress(buckets, calcBucketBudgets(buckets, calcBalance(periodTxs).allocatable), periodTxs)
   const availableBuckets = [...buckets].sort((a, b) => a.sortOrder - b.sortOrder)
+  const iuranCategory = categories.find(item => item.id === 'cat-iuran')
   const selectableBuckets = availableBuckets.filter(bucket => bucket.allowOverbudget || (progress.find(item => item.bucket.id === bucket.id)?.remaining ?? 0) > 0)
   const selectedBucketId = selectableBuckets.find(bucket => bucket.id === bucketId)?.id
     ?? selectableBuckets.find(bucket => bucket.id === profile?.defaultBucketId)?.id
     ?? selectableBuckets.find(bucket => !bucket.isSavings)?.id ?? ''
-  const savingsDeposit = kind === 'expense' && availableBuckets.find(bucket => bucket.id === selectedBucketId)?.isSavings === true
-  const selectedCategoryId = defaultCategoryId(categories, savingsDeposit ? 'savings_deposit' : kind)
+  const savingsDeposit = !iuran && kind === 'expense' && availableBuckets.find(bucket => bucket.id === selectedBucketId)?.isSavings === true
+  const selectedCategoryId = iuran ? 'cat-iuran' : defaultCategoryId(categories, savingsDeposit ? 'savings_deposit' : kind)
 
   function switchKind(value: string) {
     const next: TransactionKind = value === 'Pemasukan' ? 'income' : 'expense'
     setKind(next)
+    if (next === 'income') setIuran(false)
     setError('')
   }
 
@@ -91,18 +94,18 @@ export function QuickAddDialog({ open, onClose, initialVoice = false }: QuickAdd
         setError('ERR_DATE_INVALID — Tanggal transaksi tidak boleh di masa depan.')
         return false
       }
-      if (kind === 'expense' && !bucket) {
+      if (kind === 'expense' && !iuran && !bucket) {
         setError('ERR_BUCKET_INVALID — Pilih bucket pengeluaran.')
         return false
       }
       const now = Date.now()
       const transaction: Transaction = {
         id: crypto.randomUUID(),
-        type: savingsDeposit ? 'savings_deposit' : kind,
+        type: iuran ? 'iuran' : savingsDeposit ? 'savings_deposit' : kind,
         amount: amountValue,
         date,
         categoryId: selectedCategoryId,
-        ...(kind === 'expense' && bucket ? { bucketId: bucket.id } : {}),
+        ...(kind === 'expense' && !iuran && bucket ? { bucketId: bucket.id } : {}),
         ...(note.trim() ? { note: note.trim() } : {}),
         refundedAmount: 0,
         deleted: false,
@@ -167,8 +170,14 @@ export function QuickAddDialog({ open, onClose, initialVoice = false }: QuickAdd
       {kind === 'expense' && <div className="quick-add-buckets" role="group" aria-label="Bucket">{availableBuckets.map(bucket => {
         const item = progress.find(item => item.bucket.id === bucket.id)
         const full = !bucket.allowOverbudget && (item?.remaining ?? 0) <= 0
-        return <button type="button" key={bucket.id} disabled={full} aria-label={`${bucket.name}${full ? ' - penuh' : ''}`} aria-pressed={selectedBucketId === bucket.id} onClick={() => { setBucketId(bucket.id); setError('') }}><span className="quick-bucket-title"><CategoryIcon name={bucket.icon} size={18} />{bucket.name}{full ? ' - penuh' : ''}</span><progress aria-hidden="true" max="100" value={item?.progressPct ?? 0} /></button>
+        return <button type="button" key={bucket.id} disabled={full} aria-label={`${bucket.name}${full ? ' - penuh' : ''}`} aria-pressed={!iuran && selectedBucketId === bucket.id} onClick={() => { setBucketId(bucket.id); setIuran(false); setError('') }}><span className="quick-bucket-title"><CategoryIcon name={bucket.icon} size={18} />{bucket.name}{full ? ' - penuh' : ''}</span><progress aria-hidden="true" max="100" value={item?.progressPct ?? 0} /></button>
       })}</div>}
+      {kind === 'expense' && !savingsDeposit && <div className="quick-add-special" role="group" aria-label="Pengeluaran khusus">
+        <button type="button" aria-label={iuranCategory?.name ?? 'Iuran / Cicilan'} aria-pressed={iuran}
+          onClick={() => { setIuran(true); setBucketId(''); setError('') }}>
+          <span className="quick-bucket-title"><CategoryIcon name={iuranCategory?.icon ?? 'shield'} size={18} />{iuranCategory?.name ?? 'Iuran / Cicilan'}</span>
+        </button>
+      </div>}
       <DateField label="Tanggal" value={date} max={getToday()}
         onChange={value => { setDate(value); setError('') }} disabled={busy} />
       <TextField label="Catatan (opsional)" value={note} maxLength={200}

@@ -98,6 +98,20 @@ it('validates before arming, disables the known invalid draft, and allows a corr
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Simpan' })) })
   expect(await screen.findByRole('button', { name: 'Batal' }, { timeout: 5000 })).toBeEnabled()
 })
+it('mencatat iuran tanpa bucket dan mengecilkan dana bersih', async () => {
+  await profileRepo.save(await openDatabase(), { id: 'profile', name: 'Arju', mascotId: 'mochi', periodStartDay: 1, defaultBucketId: 'bucket-needs', createdAt: 1 })
+  await useMoneeStore.getState().load()
+  render(<QuickAddDialog open onClose={() => {}} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Iuran / Cicilan' }))
+  expect(screen.getByRole('button', { name: 'Iuran / Cicilan' })).toHaveAttribute('aria-pressed', 'true')
+  fireEvent.click(screen.getByRole('button', { name: '10rb' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Simpan' }))
+  await screen.findByRole('button', { name: 'Batal' }, { timeout: 5000 })
+  const iuran = useMoneeStore.getState().transactions.find(item => item.type === 'iuran' && !item.deleted)!
+  expect(iuran.bucketId).toBeUndefined()
+  expect(iuran.categoryId).toBe('cat-iuran')
+  expect(useMoneeStore.getState().snapshot?.balance.allocatable).toBe(990_000)
+})
 it('cancels a destructive history fuse without writing the database', async () => {
   await useMoneeStore.getState().addTransaction({ id: 'expense', type: 'expense', amount: 10000, bucketId: 'bucket-needs', categoryId: 'cat-makan', note: 'Test lunch', date: getToday(), createdAt: 2, updatedAt: 2 })
   render(<HistoryScreen />)

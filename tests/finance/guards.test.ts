@@ -153,6 +153,26 @@ describe('guards (v2)', () => {
     expect(result.ok).toBe(false)
     if (!result.ok) expect(result.code).toBe('ERR_SALDO_KURANG')
   })
+
+  it('iuran tanpa bucket lolos walau jatah bucket tidak cukup', () => {
+    const periodTxs = [tx('income', 100_000), tx('iuran', 90_000)]
+    expect(validateTransaction(tx('iuran', 5_000), ctx(periodTxs))).toEqual({ ok: true })
+  })
+
+  it('iuran melebihi saldo -> ERR_SALDO_KURANG', () => {
+    const result = validateTransaction(tx('iuran', 150_000), ctx([tx('income', 100_000)]))
+    expect(result.ok).toBe(false)
+    if (!result.ok) expect(result.code).toBe('ERR_SALDO_KURANG')
+  })
+
+  it('expense memakai jatah dari dana bersih', () => {
+    const periodTxs = [tx('income', 1_000_000), tx('iuran', 600_000)]
+    // dana bersih 400rb, jatah needs 40% = 160rb
+    expect(validateTransaction(tx('expense', 160_000, { bucketId: 'needs' }), ctx(periodTxs))).toEqual({ ok: true })
+    const rejected = validateTransaction(tx('expense', 200_000, { bucketId: 'needs' }), ctx(periodTxs))
+    expect(rejected.ok).toBe(false)
+    if (!rejected.ok) expect(rejected.code).toBe('ERR_JATAH_HABIS')
+  })
 })
 
 describe('isPeriodLocked', () => {

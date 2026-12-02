@@ -18,7 +18,7 @@ import { shouldOfferRecurring } from './recurring'
 
 /** Tipe yang tampil di ledger utama (tabungan punya ledger sendiri) */
 const MAIN_LEDGER_TYPES = new Set<Transaction['type']>([
-  'income', 'expense', 'savings_deposit',
+  'income', 'expense', 'iuran', 'savings_deposit',
 ])
 
 export interface FinanceSnapshot {
@@ -84,7 +84,7 @@ export function computeSnapshot(input: ComputeInput): FinanceSnapshot {
     .sort(byNewest)
 
   const balance = calcBalance(periodTxs)
-  const budgets = calcBucketBudgets(buckets, balance.totalIncome)
+  const budgets = calcBucketBudgets(buckets, balance.allocatable)
   const bucketProgress = calcBucketProgress(buckets, budgets, periodTxs)
 
   const balances = calcSavingsState(sweeps, transactions)

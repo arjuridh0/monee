@@ -32,8 +32,8 @@ export function createSweep(
   buckets: Bucket[],
   opts: CreateSweepOptions = {},
 ): MonthSweep {
-  const { balance, totalIncome } = calcBalance(periodTxs)
-  const budgets = calcBucketBudgets(buckets, totalIncome)
+  const { balance, allocatable } = calcBalance(periodTxs)
+  const budgets = calcBucketBudgets(buckets, allocatable)
   const progress = calcBucketProgress(buckets, budgets, periodTxs)
 
   return {

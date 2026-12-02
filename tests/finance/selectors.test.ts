@@ -179,4 +179,15 @@ describe('selectors (v2)', () => {
     expect(after.balance.balance).toBe(before.balance.balance)
     expect(after.savings.goals[0]?.status).toBe('used')
   })
+
+  it('jatah memakai dana bersih dan iuran masuk ledger utama', () => {
+    const snap = computeSnapshot(baseInput([
+      tx('income', 1_000_000, '2026-10-05'),
+      tx('iuran', 500_000, '2026-10-06'),
+    ]))
+    expect(snap.balance.allocatable).toBe(500_000)
+    expect(snap.buckets.find(item => item.bucket.id === 'needs')?.budgetAmount).toBe(200_000)
+    expect(snap.periodTxs.some(item => item.type === 'iuran')).toBe(true)
+    expect(snap.recentTxs.some(item => item.type === 'iuran')).toBe(true)
+  })
 })

@@ -42,10 +42,10 @@ function rupiah(n: number): string {
   return `Rp ${n.toLocaleString('id-ID')}`
 }
 
-/** Sisa jatah bucket berdasarkan income periode dan pemakaian yang ada */
+/** Sisa jatah bucket berdasarkan dana bersih periode dan pemakaian yang ada */
 function bucketRemaining(bucket: Bucket, ctx: GuardContext): number {
-  const { totalIncome } = calcBalance(ctx.periodTxs)
-  const budgets = calcBucketBudgets(ctx.buckets, totalIncome)
+  const { allocatable } = calcBalance(ctx.periodTxs)
+  const budgets = calcBucketBudgets(ctx.buckets, allocatable)
   const spent = calcBucketProgress(ctx.buckets, budgets, ctx.periodTxs)
     .find(p => p.bucket.id === bucket.id)?.spentAmount ?? 0
   return (budgets[bucket.id] ?? 0) - spent

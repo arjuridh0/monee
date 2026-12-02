@@ -9,10 +9,10 @@ import { roundAllocation } from './rounding'
 
 export type BucketBudgets = Record<string, number>
 
-/** Hitung jatah nominal tiap bucket dari total income */
-export function calcBucketBudgets(buckets: Bucket[], totalIncome: number): BucketBudgets {
+/** Hitung jatah nominal tiap bucket dari dana bersih periode */
+export function calcBucketBudgets(buckets: Bucket[], allocatable: number): BucketBudgets {
   return Object.fromEntries(
-    buckets.map(b => [b.id, roundAllocation(totalIncome, b.allocPercent)])
+    buckets.map(b => [b.id, roundAllocation(allocatable, b.allocPercent)])
   )
 }
 

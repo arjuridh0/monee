@@ -81,6 +81,13 @@ describe('sweep (v2)', () => {
         { bucketId: 'saving', jatah: 250_000, terpakai: 0, sisa: 250_000 },
       ])
     })
+
+    it('jatah audit memakai dana bersih', () => {
+      const txs = [tx('income', 1_000_000), tx('iuran', 500_000, { categoryId: 'cat-iuran' })]
+      const sweep = createSweep('2026-10', txs, buckets, { id: 'sw-iuran', now: 1 })
+      expect(sweep.perBucketDetail.find(item => item.bucketId === 'needs')?.jatah).toBe(200_000)
+      expect(sweep.amount).toBe(500_000)
+    })
   })
 
   describe('createMissingSweeps', () => {

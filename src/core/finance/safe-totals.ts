@@ -14,6 +14,7 @@ export function hasSafeFinanceTotals(transactions: Transaction[], sweeps: MonthS
     if (!Number.isSafeInteger(item.amount) || item.amount <= 0) return false
     if (item.type === 'income') income += item.amount
     if (item.type === 'expense') spending += item.amount - (item.refundedAmount ?? 0)
+    if (item.type === 'iuran') spending += item.amount
     if (item.type === 'savings_deposit') { spending += item.amount; savingsIn += item.amount }
     if (item.type === 'savings_expense') savingsOut += item.amount
     if (![income, spending, savingsIn, savingsOut].every(Number.isSafeInteger)) return false

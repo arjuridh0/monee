@@ -16,7 +16,7 @@ export async function persistTransaction(db: MoneeDB, next: Transaction, expecte
       write.objectStore('categories').getAll(), write.objectStore('transactions').getAll(), write.objectStore('monthSweeps').getAll(),
     ])
     const previous = transactions.find(item => item.id === next.id)
-    if (!next.id.trim() || !['income', 'expense', 'savings_deposit', 'savings_expense'].includes(next.type)
+    if (!next.id.trim() || !['income', 'expense', 'iuran', 'savings_deposit', 'savings_expense'].includes(next.type)
       || !Number.isSafeInteger(next.createdAt) || next.createdAt < 0 || !Number.isSafeInteger(next.updatedAt) || next.updatedAt < 0
       || (next.note !== undefined && typeof next.note !== 'string')
       || (next.deleted !== undefined && typeof next.deleted !== 'boolean')
@@ -39,7 +39,11 @@ export async function persistTransaction(db: MoneeDB, next: Transaction, expecte
       if (next.type === 'savings_expense') {
         if (!next.note?.trim() || next.note.trim() === 'Darurat:') throw new Error('ERR_NOTE_REQUIRED — Catatan pengeluaran tabungan wajib diisi.')
         if (next.categoryId !== undefined || next.bucketId !== undefined) throw new Error('ERR_TRANSACTION_INVALID — Pengeluaran tabungan memakai sumber kompartemen.')
-      } else if (!next.categoryId || !categories.some(category => category.id === next.categoryId && category.type === (next.type === 'income' ? 'income' : 'expense'))) {
+      } else if (next.type === 'iuran') {
+        if (next.categoryId !== 'cat-iuran' || next.bucketId !== undefined || next.savingsSource !== undefined) {
+          throw new Error('ERR_TRANSACTION_INVALID — Iuran memakai kategori Iuran / Cicilan tanpa bucket.')
+        }
+      } else if (!next.categoryId || next.categoryId === 'cat-iuran' || !categories.some(category => category.id === next.categoryId && category.type === (next.type === 'income' ? 'income' : 'expense'))) {
         throw new Error('ERR_CATEGORY_INVALID — Pilih kategori yang tersedia.')
       }
       if (next.type === 'income' && next.bucketId !== undefined) throw new Error('ERR_BUCKET_INVALID — Pemasukan tidak memakai bucket.')

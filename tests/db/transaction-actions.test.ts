@@ -76,6 +76,21 @@ it('corrects and reverses canonical goal spending together with the linked goal'
   expect((await db.get('transactions', expense.id))?.deleted).toBe(true)
 })
 
+it('menyimpan iuran tanpa bucket dan menolak bentuk iuran yang salah', async () => {
+  const db = await openDatabase(); await seedDefaultData(db)
+  await persistTransaction(db, income())
+  const iuran: Transaction = { id: 'iuran', type: 'iuran', amount: 50_000, categoryId: 'cat-iuran', date: getToday(), createdAt: 2, updatedAt: 2 }
+  await persistTransaction(db, iuran)
+  expect(await db.get('transactions', 'iuran')).toMatchObject({ type: 'iuran', categoryId: 'cat-iuran', amount: 50_000 })
+  await expect(persistTransaction(db, { ...iuran, id: 'iuran-bucket', bucketId: 'bucket-needs' }))
+    .rejects.toThrow('ERR_TRANSACTION_INVALID')
+  await expect(persistTransaction(db, { ...iuran, id: 'iuran-cat', categoryId: 'cat-makan' }))
+    .rejects.toThrow('ERR_TRANSACTION_INVALID')
+  await expect(persistTransaction(db, { id: 'expense-cat', type: 'expense', amount: 1_000,
+    categoryId: 'cat-iuran', bucketId: 'bucket-needs', date: getToday(), createdAt: 3, updatedAt: 3 }))
+    .rejects.toThrow('ERR_CATEGORY_INVALID')
+})
+
 it('rejects income whose eventual closure would overflow existing savings', async () => {
   const db = await openDatabase(); await seedDefaultData(db)
   await db.put('monthSweeps', { id: 'huge', periodKey: '0001-01', amount: Number.MAX_SAFE_INTEGER, perBucketDetail: [], sweptAt: 1 })

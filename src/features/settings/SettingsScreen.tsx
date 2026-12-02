@@ -20,6 +20,7 @@ import { mascotIndex } from '@/features/mascot/mascot-options'
 import { RecurringIncomeManagerSheet } from '@/features/settings/RecurringIncomeManagerSheet'
 import { BucketManagerSheet } from '@/features/settings/BucketManagerSheet'
 import { PeriodSettingsSheet } from '@/features/settings/PeriodSettingsSheet'
+import { IuranSettingsSheet } from '@/features/settings/IuranSettingsSheet'
 import { PwaControls } from '@/pwa/PwaControls'
 import { notifyDataChanged } from '@/core/db/changes'
 import { APP_VERSION } from '@/app/version'
@@ -38,7 +39,7 @@ import './settings.css'
 const MascotCarousel = lazy(() => import('@/features/mascot/MascotCarousel').then(module => ({ default: module.MascotCarousel })))
 const VoiceServiceSheet = lazy(() => import('@/features/voice/VoiceServiceSheet').then(module => ({ default: module.VoiceServiceSheet })))
 
-type Sheet = 'name' | 'mascot' | 'currency' | 'allocation' | 'buckets' | 'period' | 'recurring' | 'pin' | 'account-pin' | 'legacy' | 'about' | 'backup-export' | 'backup-import' | 'delete-all' | 'voice' | null
+type Sheet = 'name' | 'mascot' | 'currency' | 'allocation' | 'buckets' | 'period' | 'recurring' | 'iuran' | 'pin' | 'account-pin' | 'legacy' | 'about' | 'backup-export' | 'backup-import' | 'delete-all' | 'voice' | null
 type Tone = 'accent' | 'violet' | 'gold' | 'peach' | 'green' | 'brown' | 'danger'
 
 export function SettingsScreen() {
@@ -46,6 +47,7 @@ export function SettingsScreen() {
   const profile = useMoneeStore(state => state.profile)
   const buckets = useMoneeStore(state => state.buckets)
   const recurringIncomes = useMoneeStore(state => state.recurringIncomes)
+  const iuranName = useMoneeStore(state => state.categories.find(item => item.id === 'cat-iuran')?.name ?? 'Iuran / Cicilan')
   const saveProfile = useMoneeStore(state => state.saveProfile)
   const saveBuckets = useMoneeStore(state => state.saveBuckets)
   const changePin = useMoneeStore(state => state.changePin)
@@ -80,6 +82,7 @@ export function SettingsScreen() {
       <SettingRow icon={ChartPie} tone="gold" label="Alokasi Bucket" value={`${buckets.length} bucket · nama & jatah`}
         onClick={() => setSheet('allocation')} />
       <SettingRow icon={ChartPie} tone="green" label="Kelola Bucket" value="Tambah, ikon & warna" onClick={() => setSheet('buckets')} />
+      <SettingRow icon={Banknote} tone="gold" label={iuranName} value="Nama & ikon" onClick={() => setSheet('iuran')} />
       <SettingRow icon={Repeat} tone="gold" label="Awal Periode" value={`Tanggal ${profile.periodChanges?.slice(-1)[0]?.startDay ?? profile.periodStartDay}`}
         onClick={() => setSheet('period')} />
       <SettingRow icon={Repeat} tone="green" label="Pemasukan Rutin" value={`${recurringIncomes.length} template`}
@@ -128,6 +131,8 @@ export function SettingsScreen() {
     {sheet === 'buckets' && <BucketManagerSheet onClose={() => setSheet(null)} />}
     {sheet === 'period' && <PeriodSettingsSheet onClose={() => setSheet(null)} />}
     {sheet === 'recurring' && <RecurringIncomeManagerSheet onClose={() => setSheet(null)} />}
+    {sheet === 'iuran' && <IuranSettingsSheet onClose={() => setSheet(null)}
+      onSaved={() => saved('Iuran diperbarui.')} />}
     {sheet === 'pin' && <ChangePinSheet hasPin={Boolean(profile.pinHash)} changePin={changePin} onClose={() => setSheet(null)}
       onSaved={() => saved('PIN berhasil diganti.')} />}
     {sheet === 'about' && <AboutSheet onClose={() => setSheet(null)} />}

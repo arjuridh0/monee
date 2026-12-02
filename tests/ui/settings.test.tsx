@@ -445,4 +445,15 @@ describe('settings screen', () => {
     expect(await screen.findByRole('dialog', { name: 'Tentang Monee' })).toBeVisible()
     expect(screen.getByText('Ledger akun tersinkron antarperangkat. PIN, jika dipakai, hanya mengunci perangkat ini.')).toBeVisible()
   })
+
+  it('mengubah nama dan ikon iuran tanpa menyediakan hapus', async () => {
+    render(<SettingsScreen />)
+    fireEvent.click(row(/^Iuran \/ Cicilan/))
+    const dialog = await screen.findByRole('dialog', { name: 'Iuran / Cicilan' })
+    expect(within(dialog).queryByRole('button', { name: /hapus/i })).not.toBeInTheDocument()
+    fireEvent.change(within(dialog).getByLabelText('Nama iuran'), { target: { value: 'Arisan' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Simpan iuran' }))
+    await waitFor(() => expect(useMoneeStore.getState().categories.find(item => item.id === 'cat-iuran')?.name).toBe('Arisan'))
+    expect(row(/^Arisan/)).toBeInTheDocument()
+  })
 })

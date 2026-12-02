@@ -261,6 +261,19 @@ describe('backup import/export', () => {
     expect(await db.getAll(STORES.transactions)).toEqual([])
   })
 
+  it('memulihkan transaksi iuran dan menolak iuran yang memakai bucket', async () => {
+    const db = await openDatabase()
+    await db.put(STORES.transactions, { id: 'iuran', type: 'iuran', amount: 50_000, categoryId: 'cat-iuran', refundedAmount: 0, date: '2026-10-26', createdAt: 1, updatedAt: 1 })
+    const contents = await exportBackup(db)
+    await db.clear(STORES.transactions)
+    await importBackup(db, contents)
+    expect(await db.get(STORES.transactions, 'iuran')).toMatchObject({ type: 'iuran', categoryId: 'cat-iuran', amount: 50_000 })
+
+    const envelope = JSON.parse(contents)
+    envelope.stores.transactions.push({ id: 'bad-iuran', type: 'iuran', amount: 1_000, categoryId: 'cat-iuran', bucketId: 'bucket-needs', date: '2026-10-26', createdAt: 2, updatedAt: 2 })
+    await expect(importBackup(db, JSON.stringify(envelope))).rejects.toBeInstanceOf(BackupError)
+  })
+
   it('rejects allocations that violate the 100% model invariant', async () => {
     const db = await openDatabase()
     const backup = JSON.parse(await exportBackup(db)) as { stores: Record<string, { allocPercent: number }[]> }

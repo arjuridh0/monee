@@ -87,7 +87,7 @@ function assertRecords(stores: unknown): asserts stores is BackupStores {
     || typeof b.color !== 'string' || !/^#[\da-f]{6}$/i.test(b.color) || !Number.isFinite(b.allocPercent) || b.allocPercent < 0 || b.allocPercent > 100
     || !isNatural(b.sortOrder) || typeof b.allowOverbudget !== 'boolean' || typeof b.isSavings !== 'boolean') throw invalid('Bucket pada backup tidak valid.')
   for (const t of transactions) {
-    if (!isText(t?.id) || !['income', 'expense', 'savings_deposit', 'savings_expense'].includes(t.type)
+    if (!isText(t?.id) || !['income', 'expense', 'iuran', 'savings_deposit', 'savings_expense'].includes(t.type)
       || !isAmount(t.amount) || !isValidDateStr(t.date) || !isNatural(t.createdAt) || !isNatural(t.updatedAt)
       || (t.note !== undefined && typeof t.note !== 'string')
       || (t.categoryId !== undefined && !isText(t.categoryId))
@@ -97,7 +97,8 @@ function assertRecords(stores: unknown): asserts stores is BackupStores {
       || (t.refundedAmount !== undefined && (!isNatural(t.refundedAmount) || t.refundedAmount > t.amount || (t.type !== 'expense' && t.refundedAmount !== 0)))
       || (t.deleted !== undefined && typeof t.deleted !== 'boolean')) throw invalid('Transaksi pada backup tidak valid.')
     if (t.type === 'income' && (!t.categoryId || categoryById.get(t.categoryId)?.type !== 'income' || t.bucketId !== undefined)) throw invalid('Kategori pemasukan tidak cocok.')
-    if (t.type === 'expense' && (!t.categoryId || t.categoryId === 'cat-tabungan' || categoryById.get(t.categoryId)?.type !== 'expense' || bucketById.get(t.bucketId ?? '')?.isSavings !== false)) throw invalid('Kategori atau bucket pengeluaran tidak cocok.')
+    if (t.type === 'expense' && (!t.categoryId || t.categoryId === 'cat-tabungan' || t.categoryId === 'cat-iuran' || categoryById.get(t.categoryId)?.type !== 'expense' || bucketById.get(t.bucketId ?? '')?.isSavings !== false)) throw invalid('Kategori atau bucket pengeluaran tidak cocok.')
+    if (t.type === 'iuran' && (t.categoryId !== 'cat-iuran' || t.bucketId !== undefined || (t.refundedAmount ?? 0) !== 0)) throw invalid('Transaksi iuran tidak cocok.')
     if (t.type === 'savings_deposit' && (t.categoryId !== 'cat-tabungan' || !t.bucketId || bucketById.get(t.bucketId)?.isSavings !== true)) throw invalid('Kategori atau bucket setoran tidak cocok.')
     if (t.type === 'savings_expense' && (!['sisa', 'allocation'].includes(t.savingsSource ?? '') || t.categoryId !== undefined || t.bucketId !== undefined || !isText(t.note))) throw invalid('Pengeluaran tabungan tidak valid.')
   }

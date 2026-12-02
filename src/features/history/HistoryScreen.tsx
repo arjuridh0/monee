@@ -187,6 +187,7 @@ export function HistoryScreen() {
   const rupiah = useRupiah()
   const transactions = useMoneeStore(state => state.transactions)
   const buckets = useMoneeStore(state => state.buckets)
+  const categories = useMoneeStore(state => state.categories)
   const profile = useMoneeStore(state => state.profile)
   const sweeps = useMoneeStore(state => state.sweeps)
   const [mode, setMode] = useState<PeriodMode>('month')
@@ -215,7 +216,7 @@ export function HistoryScreen() {
     if (dateFrom && transaction.date < dateFrom) return false
     if (dateTo && transaction.date > dateTo) return false
     if (query) {
-      const bucketName = transactionPresentation(transaction, buckets).name
+      const bucketName = transactionPresentation(transaction, buckets, categories).name
       if (!`${transaction.note ?? ''} ${bucketName}`.toLocaleLowerCase('id-ID').includes(query.toLocaleLowerCase('id-ID'))) return false
     }
     return true
@@ -305,7 +306,7 @@ export function HistoryScreen() {
           <span className="font-tabular">{rupiah(group.totals.balance)}</span></header>
         <Card><ul>{group.items.map(transaction => {
           const income = transaction.type === 'income'
-          const presentation = transactionPresentation(transaction, buckets)
+          const presentation = transactionPresentation(transaction, buckets, categories)
           const label = presentation.name
           return <li key={transaction.id}>
             <button type="button" className="history-transaction" onClick={() => setSelected(transaction)}

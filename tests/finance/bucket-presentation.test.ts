@@ -14,6 +14,13 @@ describe('bucket-only presentation with legacy data', () => {
     expect(defaultCategoryId(DEFAULT_CATEGORIES, 'iuran')).toBe('cat-iuran')
     expect(defaultCategoryId(DEFAULT_CATEGORIES, 'expense', 'cat-iuran')).toBe('cat-lain-exp')
   })
+  it('menampilkan iuran memakai nama dan ikon kategorinya', () => {
+    const category = DEFAULT_CATEGORIES.find(item => item.id === 'cat-iuran')!
+    const row = transactionPresentation({
+      ...base, id: 'iuran', type: 'iuran', amount: 50_000, categoryId: 'cat-iuran',
+    }, DEFAULT_BUCKETS, DEFAULT_CATEGORIES)
+    expect(row).toEqual({ name: category.name, icon: category.icon, color: category.color })
+  })
   it('combines legacy categories in the same renamed bucket, net of refunds and excluding deleted entries', () => {
     const transactions: Transaction[] = [
       { ...base, id: '1', type: 'expense', amount: 10000, refundedAmount: 2000, bucketId: 'bucket-needs', categoryId: 'cat-makan' },
@@ -24,7 +31,7 @@ describe('bucket-only presentation with legacy data', () => {
     expect(calcBucketAnalytics(transactions, buckets).categories).toEqual([
       expect.objectContaining({ id: 'bucket-needs', name: 'Rumah', amount: 13000, percent: 100 }),
     ])
-    expect(transactionPresentation(transactions[0]!, buckets).name).toBe('Rumah')
+    expect(transactionPresentation(transactions[0]!, buckets, DEFAULT_CATEGORIES).name).toBe('Rumah')
     expect(transactions[0]!.categoryId).toBe('cat-makan')
   })
 })

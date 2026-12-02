@@ -12,13 +12,18 @@ export function defaultCategoryId(categories: Category[], type: Transaction['typ
     ?? available[0]?.id ?? ''
 }
 
-export function transactionPresentation(transaction: Transaction, buckets: Bucket[]) {
+export function transactionPresentation(transaction: Transaction, buckets: Bucket[], categories: Category[]) {
   const bucket = buckets.find(item => item.id === transaction.bucketId)
+  const category = categories.find(item => item.id === transaction.categoryId)
   const income = transaction.type === 'income'
   const deposit = transaction.type === 'savings_deposit'
+  const iuran = transaction.type === 'iuran'
   return {
-    name: income ? 'Pemasukan' : deposit ? 'Setoran tabungan' : bucket?.name ?? 'Pengeluaran',
-    icon: bucket?.icon ?? (income ? 'briefcase' : 'shapes'),
-    color: bucket?.color ?? 'var(--surface-3)',
+    name: income ? 'Pemasukan'
+      : deposit ? 'Setoran tabungan'
+      : iuran ? category?.name ?? 'Iuran / Cicilan'
+      : bucket?.name ?? 'Pengeluaran',
+    icon: iuran ? category?.icon ?? 'shield' : bucket?.icon ?? (income ? 'briefcase' : 'shapes'),
+    color: iuran ? category?.color ?? 'var(--surface-3)' : bucket?.color ?? 'var(--surface-3)',
   }
 }

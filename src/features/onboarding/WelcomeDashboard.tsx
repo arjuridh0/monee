@@ -10,7 +10,7 @@ import { MascotCanvas } from '@/features/mascot/MascotCanvas'
 import { FlipCard } from '@/components/reactbits/FlipCard'
 import { getToday } from '@/core/finance/period'
 import { validateTransaction } from '@/core/finance/guards'
-import type { BucketProgress, Bucket } from '@/core/finance/types'
+import type { BucketProgress, Bucket, Category } from '@/core/finance/types'
 import { transactionPresentation } from '@/core/finance/transaction-presentation'
 import { CategoryIcon } from '@/components/ui/CategoryIcon'
 import { isPeriodLocked } from '@/core/finance/period-lock'
@@ -47,13 +47,14 @@ function BucketProgressCard({ item }: { item: BucketProgress }) {
 
 const byBucketOrder = (a: BucketProgress, b: BucketProgress) => a.bucket.sortOrder - b.bucket.sortOrder
 
-function RecentTransaction({ transaction, buckets }: {
+function RecentTransaction({ transaction, buckets, categories }: {
   transaction: NonNullable<ReturnType<typeof useMoneeStore.getState>['snapshot']>['recentTxs'][number]
   buckets: Bucket[]
+  categories: Category[]
 }) {
   const rupiah = useRupiah()
   const isIncome = transaction.type === 'income'
-  const presentation = transactionPresentation(transaction, buckets)
+  const presentation = transactionPresentation(transaction, buckets, categories)
   const label = presentation.name
   const date = new Date(`${transaction.date}T00:00:00`).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })
   return <li className="welcome-transaction">
@@ -286,7 +287,7 @@ export function WelcomeDashboard() {
       {snapshot.recentTxs.length > 0 ? <Card className="welcome-recent-card">
         <ol aria-label="Daftar transaksi terakhir">
           {snapshot.recentTxs.map(transaction => <RecentTransaction key={transaction.id} transaction={transaction}
-            buckets={buckets} />)}
+            buckets={buckets} categories={categories} />)}
         </ol>
       </Card> : <p className="welcome-recent-empty">
         Belum ada transaksi bulan ini. Catat pemasukan atau transaksi pertamamu, nanti muncul di sini.

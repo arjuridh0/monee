@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { dismissUpdate, installApp, protectStorage, updateApp, usePwa } from './pwa-state'
+import { checkForUpdate, dismissUpdate, installApp, protectStorage, updateApp, usePwa } from './pwa-state'
 import { PwaInstallHelp } from './PwaInstallPrompt'
 import './pwa-controls.css'
 
@@ -20,11 +20,11 @@ export function PwaUpdateBanner() {
 export function PwaControls() {
   const pwa = usePwa()
   const [helpOpen, setHelpOpen] = useState(false)
-  if (!pwa.install && !pwa.manualInstall && pwa.storage === 'unsupported' && !pwa.offlineReady && !pwa.message) return null
   return <aside className="pwa-controls" aria-label="Aplikasi dan penyimpanan">
     <details>
       <summary>Aplikasi dan penyimpanan</summary>
       {pwa.offlineReady && <p>Aplikasi dan maskot siap dibuka offline. Suara dan pembacaan struk otomatis memerlukan internet.</p>}
+      <button type="button" disabled={pwa.busy} onClick={() => { void checkForUpdate() }}>Periksa pembaruan</button>
       {pwa.install && <button type="button" disabled={pwa.busy} onClick={() => { void installApp() }}>Pasang Monee</button>}
       {pwa.manualInstall && !pwa.installed && <button type="button" onClick={() => setHelpOpen(true)}>Cara pasang di iPhone atau iPad</button>}
       {pwa.storage !== 'unsupported' && <>

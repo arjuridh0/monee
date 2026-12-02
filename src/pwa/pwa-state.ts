@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { acceptServiceWorkerUpdate, observeServiceWorker } from './service-worker'
+import { acceptServiceWorkerUpdate, checkForServiceWorkerUpdate, observeServiceWorker } from './service-worker'
 import { cleanupRetiredAssetCaches } from './retired-assets'
 
 export type StorageState = 'unsupported' | 'available' | 'protected' | 'declined' | 'error'
@@ -36,11 +36,13 @@ const INITIAL: PwaSnapshot = {
 }
 
 let snapshot = INITIAL
+let updateDismissed = false
 const listeners = new Set<() => void>()
 let started = false
 let stopRuntime: (() => void) | undefined
 const INSTALL_DISMISSED_UNTIL = 'monee:pwa-install-dismissed-until'
 const INSTALL_SNOOZE_MS = 7 * 86400_000
+const UPDATE_INTERVAL_MS = 30 * 60_000
 
 function snoozed(): boolean {
   try { return Number(localStorage.getItem(INSTALL_DISMISSED_UNTIL)) > Date.now() }
@@ -82,11 +84,16 @@ function start() {
   window.addEventListener('beforeinstallprompt', onInstallOffer)
   window.addEventListener('appinstalled', onInstalled)
   display.addEventListener?.('change', onDisplayChange)
+  const onVisible = () => { if (document.visibilityState === 'visible') void autoCheckForUpdate() }
+  document.addEventListener('visibilitychange', onVisible)
+  const updateTimer = window.setInterval(() => { void autoCheckForUpdate() }, UPDATE_INTERVAL_MS)
   stopRuntime = () => {
     stopWorker()
     window.removeEventListener('beforeinstallprompt', onInstallOffer)
     window.removeEventListener('appinstalled', onInstalled)
     display.removeEventListener?.('change', onDisplayChange)
+    document.removeEventListener('visibilitychange', onVisible)
+    window.clearInterval(updateTimer)
   }
   if (typeof navigator.storage?.persist === 'function') {
     publish({ storage: 'available' })
@@ -114,11 +121,13 @@ export function resetPwaState(): void {
   stopRuntime?.()
   stopRuntime = undefined
   snapshot = INITIAL
+  updateDismissed = false
   listeners.clear()
   started = false
 }
 
 export function dismissUpdate(): void {
+  updateDismissed = true
   publish({ needRefresh: false })
 }
 
@@ -163,5 +172,32 @@ export async function updateApp(): Promise<void> {
     publish({ message: 'Pembaruan belum berhasil. Coba lagi saat terhubung.' })
   } finally {
     publish({ busy: false })
+  }
+}
+
+/** Cek manual dari Atur; hasilnya terlihat sebagai pesan dan banner update. */
+export async function checkForUpdate(): Promise<void> {
+  if (snapshot.busy) return
+  publish({ busy: true, message: '' })
+  try {
+    const result = await checkForServiceWorkerUpdate()
+    if (result === 'updated') {
+      updateDismissed = false
+      publish({ needRefresh: true, message: 'Versi baru ditemukan. Perbarui untuk memakai versi terbaru.' })
+    } else if (result === 'current') publish({ message: 'Monee sudah versi terbaru.' })
+    else publish({ message: 'Pemeriksaan pembaruan tidak tersedia di browser ini.' })
+  } catch {
+    publish({ message: 'Pembaruan belum berhasil diperiksa. Coba lagi saat terhubung.' })
+  } finally {
+    publish({ busy: false })
+  }
+}
+
+async function autoCheckForUpdate(): Promise<void> {
+  if (snapshot.busy || snapshot.needRefresh || updateDismissed) return
+  try {
+    if (await checkForServiceWorkerUpdate() === 'updated') publish({ needRefresh: true })
+  } catch {
+    /* Pemeriksaan latar belakang tidak boleh mengganggu pengguna. */
   }
 }

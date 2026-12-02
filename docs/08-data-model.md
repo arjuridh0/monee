@@ -8,10 +8,12 @@
 | Istilah | Arti | Bukan |
 |---|---|---|
 | **Saldo periode** (saldo utama) | Uang yang boleh dipakai bulan berjalan | Bukan total kekayaan |
-| **Jatah** | Cap nominal per bucket = % × income periode | Bukan saldo |
+| **Jatah** | Cap nominal per bucket = % × dana bersih periode | Bukan saldo |
+| **Iuran** | Pengeluaran wajib tanpa bucket yang mengurangi dana bersih dan jatah bucket | Bukan bucket, bukan tabungan |
+| **Dana bersih** | `income(P) − iuran(P)` | Bukan saldo |
 | **Sisa** | Kompartemen tabungan dari sweep akhir bulan | Bukan saldo utama |
 | **Allocation** | Kompartemen tabungan dari setoran Tabungan | Bukan jatah bucket |
-| **Ledger utama** | Daftar income/expense | Bukan ledger tabungan |
+| **Ledger utama** | Daftar income/expense/iuran | Bukan ledger tabungan |
 | **Ledger tabungan** | Daftar sweep + setoran + pengeluaran tabungan | Bukan riwayat expense biasa |
 
 Aturan pemisahan: **uang tabungan tidak pernah kembali ke saldo utama** dan **pengeluaran tabungan tidak pernah mengurangi saldo utama**. Uang keluar dari saldo saat setoran atau saat sweep.
@@ -63,14 +65,14 @@ Bucket {
 
 Transaction {
   id: string;
-  type: "income" | "expense" | "savings_deposit" | "savings_expense";
+  type: "income" | "expense" | "iuran" | "savings_deposit" | "savings_expense";
   amount: number;              // integer rupiah, selalu > 0
   date: DateStr;               // YYYY-MM-DD (WIB)
   note?: string;
-  // kategori: wajib income/expense; savings_deposit = Tabungan (otomatis);
+  // kategori: wajib income/expense; iuran = cat-iuran; savings_deposit = Tabungan (otomatis);
   // savings_expense TIDAK memakai kategori
   categoryId?: Id;
-  // bucket: wajib untuk expense, otomatis Tabungan untuk savings_deposit
+  // bucket: wajib untuk expense, otomatis Tabungan untuk savings_deposit; iuran TIDAK memakai bucket
   bucketId?: Id;
   // wajib hanya untuk savings_expense
   savingsSource?: "sisa" | "allocation";
@@ -131,10 +133,12 @@ Kategori bawaan terdiri dari 10 pengeluaran dan 4 pemasukan dengan ID stabil. Na
 ## 2. Saldo Periode
 
 ```
-income(P)  = Σ income.amount                       (deleted = false)
-expense(P) = Σ (expense.amount − refundedAmount)    (deleted = false)
-deposit(P) = Σ savings_deposit.amount              (deleted = false)
-saldo(P)   = income(P) − expense(P) − deposit(P)
+income(P)     = Σ income.amount
+iuran(P)      = Σ iuran.amount
+expense(P)    = Σ (expense.amount − refundedAmount) + iuran(P)
+deposit(P)    = Σ savings_deposit.amount
+saldo(P)      = income(P) − expense(P) − deposit(P)
+danaBersih(P) = max(0, income(P) − iuran(P))
 ```
 
 Aturan:
@@ -154,7 +158,7 @@ Aturan:
 Pembulatan dilakukan pada jatah rupiah lalu ke ratusan bawah. Contoh income Rp1.000.000 × 40% = Rp400.000; rumus versi lama yang meletakkan `floor` sebelum pembagian ratusan telah dikoreksi pada fase 7A tanpa mengubah perilaku engine.
 
 ```
-jatah(b)    = floor((b.allocPercent × income(P) / 100) / 100) × 100   // bulat ratusan bawah
+jatah(b)    = floor((b.allocPercent × danaBersih(P) / 100) / 100) × 100   // bulat ratusan bawah
 terpakai(b) = Σ (expense.amount − refundedAmount) untuk bucket b
               khusus bucket Tabungan: Σ savings_deposit.amount
 sisaJatah(b)= jatah(b) − terpakai(b)                            // boleh negatif
@@ -166,6 +170,7 @@ progress(b) = jatah(b) = 0 ? 0 : terpakai(b) / jatah(b)
 | Tipe | Cek 1: bucket | Cek 2: saldo | Efek |
 |---|---|---|---|
 | `expense` (4 bucket non-Tabungan) | `amount ≤ sisaJatah(b)` kecuali `allowOverbudget` | `amount ≤ saldo(P)` | saldo turun, terpakai naik |
+| `iuran` | tidak dicek | `amount ≤ saldo(P)` | saldo turun, total iuran naik, jatah semua bucket turun |
 | `savings_deposit` (bucket Tabungan, otomatis) | `amount ≤ sisaJatah(Tabungan)` kecuali `allowOverbudget` (default true) | `amount ≤ saldo(P)` | saldo turun, Allocation naik |
 | `savings_expense` | tidak dicek | tidak dicek | kompartemen sumber turun |
 
@@ -258,7 +263,7 @@ untuk setiap periode tertutup P, urut kronologis:
 - Idempotent: satu `periodKey` hanya boleh punya satu `MonthSweep`.
 - Kalau beberapa bulan terlewat, buat satu record per periode, urut kronologis.
 - Setoran manual mengurangi saldo saat dicatat, jadi sweep otomatis lebih kecil. Tidak ada dobel hitung dan tidak ada penyesuaian tambahan.
-- Periode terkunci: `income`, `expense`, `savings_deposit`, `savings_expense` bertanggal di periode itu ditolak (`ERR_PERIODE_TERKUNCI`). Edit, delete, dan refund juga ditolak.
+- Periode terkunci: `income`, `expense`, `iuran`, `savings_deposit`, `savings_expense` bertanggal di periode itu ditolak (`ERR_PERIODE_TERKUNCI`). Edit, delete, dan refund juga ditolak.
 
 ## 7. Refund, Edit, Delete
 
@@ -267,6 +272,7 @@ untuk setiap periode tertutup P, urut kronologis:
 - Refund mengurangi `expense(P)` dan `terpakai(bucket)`, sehingga saldo dan sisa jatah naik kembali.
 - Refund tidak pernah menjadi income dan tidak muncul di ledger tabungan.
 - `savings_deposit` dan `savings_expense` tidak punya refund. Koreksi dilakukan lewat edit atau delete (kalau periode belum terkunci).
+- `iuran` tidak punya refund. Koreksi memakai edit nominal, tanggal, atau catatan, atau soft delete.
 - Edit: semua field boleh berubah, lalu **revalidate penuh** (bucket, saldo, kompartemen). Kalau gagal validasi, edit ditolak.
 - Delete: soft delete (`deleted = true`), semua agregat recompute. Hard delete hanya lewat "hapus permanen" di settings.
 - Edit/delete **ditolak** kalau hasilnya membuat kompartemen tabungan negatif. User harus menghapus pengeluaran tabungan terkait lebih dulu.
@@ -350,3 +356,6 @@ Periode Oktober, periodStartDay = 1
 28. Progress saat jatah 0 → 0 (tidak NaN/Infinity).
 29. Hapus transaksi → semua derived recompute.
 30. Import backup → derived identik dengan export.
+31. Iuran 500rb dari income 10jt → dana bersih 9,5jt, jatah 40% = 3,8jt.
+32. Iuran tidak pernah gagal `ERR_JATAH_HABIS`, tetapi tetap gagal `ERR_SALDO_KURANG`.
+33. Analytics kategori mencakup iuran; analytics bucket tidak.

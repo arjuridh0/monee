@@ -23,6 +23,7 @@
 - Validasi gagal: FuseButton tidak masuk `armed`. Tampilkan inline error di bawah field + chip kode (`ERR_JATAH_HABIS` / `ERR_SALDO_KURANG`), isi form dipertahankan.
 - Tab Pemasukan dipakai juga untuk shortcut gaji: pilih template → nominal terisi otomatis → simpan sebagai income biasa.
 - Pilih kategori **Tabungan** di tab Pengeluaran → form berubah jadi setoran: bucket Tabungan dan kategori Tabungan otomatis, catatan opsional, validasi hanya saldo periode.
+- Kartu **Iuran / Cicilan** di grup Pengeluaran khusus mencatat pengeluaran wajib tanpa bucket dan tanpa jatah. Simpan mengurangi saldo, total Belanja, dan jatah semua bucket. Nama dan ikon kategori bisa diubah di Atur; kategori tidak bisa dihapus.
 
 ### Reaksi maskot pada transaksi (peta konteks → state)
 | Event | Maskot | Contoh copy (voice & tone) |

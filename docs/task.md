@@ -12,6 +12,7 @@ Diperbarui: 18 November 2026. Dokumen ini melacak pekerjaan produk; bukti pemeri
 - Kontras kartu tabungan pada sisi balik Beranda, label total dan ikon kembali diuji pada ketiga tema. Carousel mendukung swipe sentuh asli dan lintasan kiri/kanan simetris tanpa memasang ulang Canvas.
 - Voice memakai Worker `/api/transcribe`, Groq `whisper-large-v3`, sesi akun Monee, rate limit per akun, secret server, tindakan rekam eksplisit dan review draft lokal.
 - OCR memakai Worker `/api/receipt` dan Google Gemini. Secret `GEMINI_API_KEY` dipasang di hosting; foto dikirim setelah menekan Baca otomatis dan hasil wajib diperiksa sebelum disimpan.
+- Iuran / Cicilan tersedia sebagai pengeluaran tanpa bucket. Nominalnya mengurangi dana bersih dan jatah bucket, masuk total Belanja dan kategori, serta bisa diganti nama dan ikon dari Atur.
 - Artefak QA lama, cache regeneratif, skrip audit sekali pakai serta UI kategori yang tidak terhubung telah dibersihkan. Model data kategori dan validasi backup dipertahankan untuk kompatibilitas data. Alat QA aktif memperbarui satu laporan lokal.
 
 ## Verifikasi dan pekerjaan tersisa

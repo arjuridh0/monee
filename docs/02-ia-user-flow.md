@@ -108,6 +108,7 @@ Dashboard → FAB "+"
 → Lolos: saldo berkurang, bucket progress naik, maskot bereaksi, sheet tertutup
 → Gagal: transaksi ditolak, error spesifik (ERR_JATAH_HABIS / ERR_SALDO_KURANG), form tetap terbuka
 ```
+- Pengeluaran iuran / cicilan: pilih kartu Iuran / Cicilan di form pengeluaran. Tidak ada pilihan bucket, tidak ada jatah. Simpan mengurangi saldo, total Belanja, dan jatah semua bucket. Kategori bisa diganti nama dan ikon di Atur.
 
 ### 3.3 Catat Pemasukan
 ```

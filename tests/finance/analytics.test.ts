@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { calcAnalytics } from '@/core/finance/analytics'
-import { DEFAULT_CATEGORIES } from '@/core/db/repositories'
+import { calcAnalytics, calcBucketAnalytics } from '@/core/finance/analytics'
+import { DEFAULT_BUCKETS, DEFAULT_CATEGORIES } from '@/core/db/repositories'
 import type { Transaction } from '@/core/finance/types'
 
 const tx = (patch: Partial<Transaction>): Transaction => ({ id: 'tx', type: 'expense', amount: 100000,
@@ -30,5 +30,27 @@ describe('chart projection', () => {
   })
   it('has deterministic empty output and no invalid SVG ratios', () => {
     expect(calcAnalytics([], DEFAULT_CATEGORIES)).toEqual({ income: 0, expense: 0, savingsDeposit: 0, categories: [] })
+  })
+  it('menghitung iuran di kategori dan total belanja', () => {
+    const result = calcAnalytics([
+      tx({ type: 'income', amount: 1_000_000, categoryId: 'cat-gaji' }),
+      tx({ amount: 100_000 }),
+      tx({ type: 'iuran', amount: 50_000, categoryId: 'cat-iuran' }),
+    ], DEFAULT_CATEGORIES)
+    expect(result.expense).toBe(150_000)
+    const iuran = result.categories.find(row => row.id === 'cat-iuran')
+    expect(iuran?.name).toBe('Iuran / Cicilan')
+    expect(iuran?.amount).toBe(50_000)
+    expect(iuran?.percent).toBeCloseTo(33.333, 3)
+    expect(result.categories.find(row => row.id === 'cat-makan')?.percent).toBeCloseTo(66.667, 3)
+  })
+
+  it('tidak memasukkan iuran ke grafik bucket', () => {
+    const result = calcBucketAnalytics([
+      tx({ amount: 100_000, bucketId: 'bucket-needs' }),
+      tx({ type: 'iuran', amount: 50_000, categoryId: 'cat-iuran' }),
+    ], DEFAULT_BUCKETS)
+    expect(result.expense).toBe(100_000)
+    expect(result.categories).toMatchObject([{ id: 'bucket-needs', amount: 100_000, percent: 100 }])
   })
 })

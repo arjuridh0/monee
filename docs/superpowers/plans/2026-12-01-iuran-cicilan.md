@@ -33,18 +33,18 @@ Perbarui tabel ini setiap satu task selesai dan sudah di-commit. Dipakai untuk m
 | Task | Status | Commit |
 |---|---|---|
 | 1. Tipe iuran dan balance | selesai | `6fbff6a` |
-| 2. Jatah dari dana bersih | berjalan | |
-| 3. Analytics kategori | berjalan | |
+| 2. Jatah dari dana bersih | selesai | `01e5caf` |
+| 3. Analytics kategori | selesai | `980f2da` |
 | 4. Kategori sistem iuran | selesai | `d5a9061` |
-| 5. Presentasi transaksi | berjalan | |
-| 6. Validasi penyimpanan | berjalan | |
+| 5. Presentasi transaksi | selesai | `74d3597` |
+| 6. Validasi penyimpanan | selesai | `ec83598` |
 | 7. Server menerima iuran | selesai | `6c8efba` |
-| 8. Validator backup | belum | |
-| 9. Form pengeluaran | belum | |
-| 10. Riwayat dan edit | belum | |
-| 11. Pengaturan iuran | berjalan | |
-| 12. Tes integrasi data | belum | |
-| 13. Dokumentasi dan verifikasi | belum | |
+| 8. Validator backup | selesai | `c103194` |
+| 9. Form pengeluaran | selesai | `d201e9d` |
+| 10. Riwayat dan edit | selesai | `8b343a6` |
+| 11. Pengaturan iuran | selesai | `7ca52f1` |
+| 12. Tes integrasi data | selesai | `3c75dc3` |
+| 13. Dokumentasi dan verifikasi | selesai | `0dc46f6` |
 
 ---
 

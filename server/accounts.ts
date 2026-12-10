@@ -31,15 +31,16 @@ const TOUCH_MS = 60 * 60 * 1000
 const MAX_BODY = 256 * 1024
 const MAX_RECORD = 48 * 1024
 const MAX_CHANGES = 80
-const COLLECTIONS = new Set(['profile', 'buckets', 'categories', 'transactions', 'recurringIncomes', 'goals', 'monthSweeps'])
+const COLLECTIONS = new Set(['profile', 'buckets', 'categories', 'transactions', 'recurringIncomes', 'goals', 'debts', 'monthSweeps'])
 const PRIVATE_PROFILE_FIELDS = new Set(['pinHash', 'pinSalt', 'email', 'accountId', 'userId'])
 const RECORD_FIELDS: Record<string, Set<string>> = {
   profile: new Set(['id', 'name', 'mascotId', 'periodStartDay', 'periodChanges', 'defaultBucketId', 'createdAt', 'currency']),
   buckets: new Set(['id', 'name', 'allocPercent', 'icon', 'color', 'sortOrder', 'allowOverbudget', 'isSavings']),
   categories: new Set(['id', 'name', 'icon', 'color', 'type', 'isDefault']),
-  transactions: new Set(['id', 'type', 'amount', 'date', 'note', 'categoryId', 'bucketId', 'savingsSource', 'refundedAmount', 'deleted', 'recurringId', 'createdAt', 'updatedAt']),
+  transactions: new Set(['id', 'type', 'amount', 'date', 'note', 'categoryId', 'bucketId', 'savingsSource', 'refundedAmount', 'deleted', 'recurringId', 'debtId', 'createdAt', 'updatedAt']),
   recurringIncomes: new Set(['id', 'name', 'amount', 'dayOfMonth', 'categoryId', 'isActive', 'createdAt']),
   goals: new Set(['id', 'name', 'targetAmount', 'sortOrder', 'icon', 'usedAt', 'createdAt']),
+  debts: new Set(['id', 'direction', 'personName', 'whatsapp', 'amount', 'date', 'dueDate', 'note', 'affectBalance', 'source', 'transactionId', 'payments', 'deleted', 'createdAt', 'updatedAt']),
   monthSweeps: new Set(['id', 'periodKey', 'amount', 'perBucketDetail', 'sweptAt']),
 }
 
@@ -184,12 +185,13 @@ function validRecord(collection: string, record: Record<string, unknown>): boole
       return validName(record.name) && record.name.length <= 64 && boundedString(record.icon, 64)
         && validColor(record.color) && ['income', 'expense'].includes(String(record.type)) && typeof record.isDefault === 'boolean'
     case 'transactions':
-      return ['income', 'expense', 'iuran', 'savings_deposit', 'savings_expense'].includes(String(record.type))
+      return ['income', 'expense', 'iuran', 'savings_deposit', 'savings_expense', 'debt_in', 'debt_out'].includes(String(record.type))
         && safeInteger(record.amount, 1) && validDate(record.date) && validTimestamp(record.createdAt)
         && validTimestamp(record.updatedAt) && (record.note === undefined || typeof record.note === 'string' && record.note.length <= 500)
         && (record.categoryId === undefined || boundedString(record.categoryId, 160))
         && (record.bucketId === undefined || boundedString(record.bucketId, 160))
         && (record.recurringId === undefined || boundedString(record.recurringId, 160))
+        && (record.debtId === undefined || boundedString(record.debtId, 160))
         && (record.refundedAmount === undefined || safeInteger(record.refundedAmount, 0))
         && (record.deleted === undefined || typeof record.deleted === 'boolean')
         && (record.savingsSource === undefined || ['sisa', 'allocation'].includes(String(record.savingsSource)))
@@ -202,6 +204,29 @@ function validRecord(collection: string, record: Record<string, unknown>): boole
         && safeInteger(record.sortOrder, 0, 100_000) && validTimestamp(record.createdAt)
         && (record.icon === undefined || boundedString(record.icon, 64))
         && (record.usedAt === undefined || validTimestamp(record.usedAt))
+    case 'debts':
+      return ['payable', 'receivable'].includes(String(record.direction))
+        && validName(record.personName) && record.personName.length <= 60
+        && (record.whatsapp === undefined || boundedString(record.whatsapp, 32))
+        && safeInteger(record.amount, 1) && validDate(record.date)
+        && (record.dueDate === undefined || validDate(record.dueDate))
+        && (record.note === undefined || (typeof record.note === 'string' && record.note.length <= 300))
+        && typeof record.affectBalance === 'boolean'
+        && (record.source === undefined || ['main', 'sisa', 'allocation'].includes(String(record.source)))
+        && (record.transactionId === undefined || boundedString(record.transactionId, 160))
+        && (record.deleted === undefined || typeof record.deleted === 'boolean')
+        && validTimestamp(record.createdAt) && validTimestamp(record.updatedAt)
+        && Array.isArray(record.payments) && record.payments.length <= 500
+        && record.payments.every(item => {
+          if (!item || typeof item !== 'object' || Array.isArray(item)) return false
+          const p = item as Record<string, unknown>
+          return boundedString(p.id, 160) && safeInteger(p.amount, 1) && validDate(p.date)
+            && (p.note === undefined || (typeof p.note === 'string' && p.note.length <= 300))
+            && typeof p.affectBalance === 'boolean'
+            && (p.source === undefined || ['main', 'sisa', 'allocation'].includes(String(p.source)))
+            && (p.transactionId === undefined || boundedString(p.transactionId, 160))
+            && validTimestamp(p.createdAt)
+        })
     case 'monthSweeps':
       return typeof record.periodKey === 'string' && /^\d{4}-\d{2}$/.test(record.periodKey)
         && safeInteger(record.amount, 0) && validTimestamp(record.sweptAt)

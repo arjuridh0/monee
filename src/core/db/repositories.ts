@@ -1,11 +1,11 @@
-﻿/**
+/**
  * Repositories -- CRUD per-entity + seed data default (dok 08 SS2)
  * ponytail: langsung pakai idb API, no generic wrapper
  */
 import type { MoneeDB } from './migrations'
 import type {
   Profile, Category, Bucket, Transaction,
-  RecurringIncome, Goal, MonthSweep,
+  RecurringIncome, Goal, Debt, MonthSweep,
 } from '@/core/finance/types'
 import { STORES } from './schema'
 import { getConfiguredPeriod } from '@/core/finance/period-config'
@@ -95,6 +95,15 @@ export const goalRepo = {
     const tx = db.transaction(STORES.goals, 'readwrite')
     await Promise.all([...goals.map(g => tx.store.put(g)), tx.done])
   },
+}
+
+// ---- Debts ---------------------------------------------------------
+
+export const debtRepo = {
+  getAll:  (db: MoneeDB) => db.getAll(STORES.debts),
+  getById: (db: MoneeDB, id: string) => db.get(STORES.debts, id),
+  save:    (db: MoneeDB, d: Debt) => db.put(STORES.debts, d),
+  delete:  (db: MoneeDB, id: string) => db.delete(STORES.debts, id),
 }
 
 // ---- Month Sweeps --------------------------------------------------

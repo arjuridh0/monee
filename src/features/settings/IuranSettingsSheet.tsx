@@ -2,7 +2,7 @@ import { useId, useState } from 'react'
 import { Button, TextField } from '@/components/ui/controls'
 import { Dialog } from '@/components/ui/Dialog'
 import { InlineError } from '@/components/ui/feedback'
-import { CATEGORY_ICONS } from '@/core/finance/category-options'
+import { IconPicker } from '@/components/ui/IconPicker'
 import { useMoneeStore } from '@/store'
 
 export function IuranSettingsSheet({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
@@ -31,13 +31,16 @@ export function IuranSettingsSheet({ onClose, onSaved }: { onClose: () => void; 
   return <Dialog open sheet title={category?.name ?? 'Iuran / Cicilan'} onClose={() => { if (!busy) onClose() }}
     footer={<Button type="submit" form={formId} loading={busy} disabled={!name.trim()}>Simpan iuran</Button>}>
     <form id={formId} className="settings-form" onSubmit={event => { void save(event) }}>
-      <p className="ui-helper">Iuran dipotong dari dana bersih dan tidak memakai jatah bucket. Nama dan ikon boleh diubah. Warna #DCE7EB dan tipe pengeluaran tetap, dan kategori ini tidak bisa dihapus.</p>
+      <p className="ui-helper">Iuran dipotong dari dana bersih dan tidak memakai jatah bucket. Nama dan ikon boleh diubah.</p>
       <TextField label="Nama iuran" value={name} maxLength={32} required disabled={busy}
         onChange={event => { setName(event.target.value); setError('') }} />
-      <label htmlFor="iuran-icon">Ikon iuran<select id="iuran-icon" value={icon} disabled={busy}
-        onChange={event => { setIcon(event.target.value); setError('') }}>
-        {CATEGORY_ICONS.map(item => <option key={item} value={item}>{item.split('-').join(' ')}</option>)}
-      </select></label>
+      <IconPicker
+        label="Ikon iuran"
+        value={icon}
+        previewColor="#DCE7EB"
+        disabled={busy}
+        onChange={next => { setIcon(next); setError('') }}
+      />
       {error && <InlineError>{error}</InlineError>}
     </form>
   </Dialog>

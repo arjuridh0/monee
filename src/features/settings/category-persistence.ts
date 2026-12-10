@@ -1,6 +1,6 @@
 import type { MoneeDB } from '@/core/db/migrations'
 import { STORES } from '@/core/db/schema'
-import { CATEGORY_ICONS, type CategoryIconName } from '@/core/finance/category-options'
+import { isValidIconValue } from '@/core/finance/category-options'
 import type { Category } from '@/core/finance/types'
 
 export type CategoryErrorCode =
@@ -27,7 +27,7 @@ function fail(code: CategoryErrorCode, message: string): CategoryError {
 function assertValid(category: Category): void {
   if (!category || typeof category.id !== 'string' || !category.id.trim()
     || typeof category.name !== 'string' || !category.name.trim() || category.name.trim().length > 32
-    || !CATEGORY_ICONS.includes(category.icon as CategoryIconName)
+    || !isValidIconValue(category.icon)
     || !/^#[\da-f]{6}$/i.test(category.color)
     || (category.type !== 'expense' && category.type !== 'income')
     || typeof category.isDefault !== 'boolean') {
@@ -68,7 +68,7 @@ export async function saveCategory(db: MoneeDB, category: Category, expected?: C
       throw fail('ERR_CATEGORY_DUPLICATE', 'Nama kategori ini sudah dipakai untuk transaksi sejenis.')
     }
 
-    const saved = { ...category, name: category.name.trim(), icon: category.icon as CategoryIconName }
+    const saved = { ...category, name: category.name.trim(), icon: category.icon }
     await tx.store.put(saved)
     await tx.done
     return saved

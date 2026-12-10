@@ -6,11 +6,12 @@
 import { create } from 'zustand'
 import type {
   Profile, Bucket, Category, Transaction,
-  RecurringIncome, Goal, MonthSweep,
+  RecurringIncome, Goal, Debt, MonthSweep,
 } from '@/core/finance/types'
 import { computeSnapshot, type FinanceSnapshot } from '@/core/finance/selectors'
 import { getToday } from '@/core/finance/period'
-import { openDatabase } from '@/core/db/migrations'
+import { getConfiguredPeriod } from '@/core/finance/period-config'
+import { openDatabase, type MoneeDB } from '@/core/db/migrations'
 import { seedDefaultData } from '@/core/db/repositories'
 import { persistTransaction } from '@/features/transactions/persistence'
 import { persistReceiptExpenses } from '@/features/ocr/persistence'
@@ -22,6 +23,15 @@ import { runLazyEffects } from './lazy-effects'
 import { completeOnboarding, type CompleteOnboardingInput } from '@/features/onboarding/persistence'
 import { recordSavingsExpense, recordSavingsDeposit, type SavingsExpenseInput, type SavingsDepositInput } from '@/features/savings/persistence'
 import { reorderGoals, commitGoalUse, saveActiveGoal, deleteActiveGoal } from '@/features/savings/goal-persistence'
+import {
+  createDebt as persistCreateDebt,
+  recordDebtPayment as persistDebtPayment,
+  updateDebtMeta as persistDebtMeta,
+  deleteDebt as persistDeleteDebt,
+  type CreateDebtInput,
+  type RecordDebtPaymentInput,
+  type UpdateDebtMetaInput,
+} from '@/features/debts/persistence'
 import { changePin as persistPinChange } from '@/features/security/change-pin'
 import { deleteCategory as persistDeleteCategory, saveCategory as persistCategory } from '@/features/settings/category-persistence'
 import { saveAllocation as persistAllocation, type SaveAllocationInput } from '@/features/settings/allocation-persistence'
@@ -34,53 +44,66 @@ import { announceMascotError, announceMascotTransaction, announceMilestone } fro
 
 interface MoneeState {
   // Raw data (from DB)
-  profile:         Profile | null
-  buckets:         Bucket[]
-  categories:      Category[]
-  transactions:    Transaction[]
+  profile:          Profile | null
+  buckets:          Bucket[]
+  categories:       Category[]
+  transactions:     Transaction[]
   recurringIncomes: RecurringIncome[]
-  goals:           Goal[]
-  sweeps:          MonthSweep[]
+  goals:            Goal[]
+  debts:            Debt[]
+  sweeps:           MonthSweep[]
 
   // Derived (recomputed on every data change)
-  snapshot:        FinanceSnapshot | null
+  snapshot:         FinanceSnapshot | null
 
   // App state
-  isLoaded:        boolean
-  isLocked:        boolean
+  isLoaded:         boolean
+  isLocked:         boolean
 
   // Actions
-  load:            () => Promise<void>
-  setLocked:       (locked: boolean) => void
+  load:             () => Promise<void>
+  setLocked:        (locked: boolean) => void
   /** Hydrate only after the caller has verified the current PIN. This is a UI/session gate, not database encryption. */
-  unlockProfile: (expected: Profile, canUnlock?: () => boolean) => Promise<void>
-  saveProfile:     (p: Profile) => Promise<void>
-  changePin:       (currentPin: string, newPin: string) => Promise<void>
+  unlockProfile:    (expected: Profile, canUnlock?: () => boolean) => Promise<void>
+  saveProfile:      (p: Profile) => Promise<void>
+  changePin:        (currentPin: string, newPin: string) => Promise<void>
   finishOnboarding: (input: CompleteOnboardingInput) => Promise<void>
-  addTransaction:  (t: Transaction) => Promise<void>
+  addTransaction:   (t: Transaction) => Promise<void>
   saveReceiptExpenses: (items: Transaction[]) => Promise<void>
   updateTransaction: (t: Transaction, expected?: Transaction) => Promise<void>
   deleteTransaction: (id: string) => Promise<void>
-  saveBuckets:     (buckets: Bucket[], expected?: Bucket[]) => Promise<void>
+  saveBuckets:      (buckets: Bucket[], expected?: Bucket[]) => Promise<void>
   setPeriodStartDay: (day: number, expected: Profile) => Promise<void>
-  saveAllocation:  (input: SaveAllocationInput) => Promise<void>
-  saveCategory: (category: Category, expected?: Category) => Promise<void>
-  deleteCategory: (id: string) => Promise<void>
+  saveAllocation:   (input: SaveAllocationInput) => Promise<void>
+  saveCategory:     (category: Category, expected?: Category) => Promise<void>
+  deleteCategory:   (id: string) => Promise<void>
   saveRecurringIncome: (recurring: RecurringIncome, expected?: RecurringIncome) => Promise<void>
   deleteRecurringIncome: (id: string) => Promise<void>
-  deleteAllData: (pin: string | undefined, expectedPinHash: string) => Promise<void>
-  saveGoal:        (g: Goal) => Promise<void>
-  deleteGoal:      (id: string) => Promise<void>
+  deleteAllData:    (pin: string | undefined, expectedPinHash: string) => Promise<void>
+  saveGoal:         (g: Goal) => Promise<void>
+  deleteGoal:       (id: string) => Promise<void>
   recordSavingsExpense: (input: SavingsExpenseInput) => Promise<void>
   recordSavingsDeposit: (input: SavingsDepositInput) => Promise<void>
-  reorderGoals: (ids: string[]) => Promise<void>
-  useGoal: (id: string, expectedTarget: number) => Promise<void>
+  reorderGoals:     (ids: string[]) => Promise<void>
+  useGoal:          (id: string, expectedTarget: number) => Promise<void>
+  createDebt:       (input: CreateDebtInput) => Promise<void>
+  recordDebtPayment: (input: RecordDebtPaymentInput) => Promise<void>
+  updateDebtMeta:   (input: UpdateDebtMetaInput) => Promise<void>
+  deleteDebt:       (id: string) => Promise<void>
 }
 
 // ---- Helpers ----------------------------------------------------
 
-function deriveSnapshot(state: { profile: Profile | null; buckets: Bucket[]; transactions: Transaction[]; sweeps: MonthSweep[]; goals: Goal[]; recurringIncomes: RecurringIncome[] }): FinanceSnapshot | null {
-  const { profile, buckets, transactions, sweeps, goals, recurringIncomes } = state
+function deriveSnapshot(state: {
+  profile: Profile | null
+  buckets: Bucket[]
+  transactions: Transaction[]
+  sweeps: MonthSweep[]
+  goals: Goal[]
+  recurringIncomes: RecurringIncome[]
+  debts: Debt[]
+}): FinanceSnapshot | null {
+  const { profile, buckets, transactions, sweeps, goals, recurringIncomes, debts } = state
   if (!profile) return null
   return computeSnapshot({
     transactions,
@@ -88,10 +111,30 @@ function deriveSnapshot(state: { profile: Profile | null; buckets: Bucket[]; tra
     sweeps,
     goals,
     recurringIncomes,
+    debts,
     today: getToday(),
     periodStartDay: profile.periodStartDay,
     periodChanges: profile.periodChanges,
   })
+}
+
+function hasPendingPeriodClosure(profile: Profile | null, transactions: Transaction[], sweeps: MonthSweep[], today: string): boolean {
+  if (!profile || !transactions.length) return false
+  const startDay = profile.periodStartDay
+  const earliest = transactions.reduce((min, item) => (item.date < min ? item.date : min), transactions[0]!.date)
+  const current = getConfiguredPeriod(today, startDay, profile.periodChanges)
+  if (earliest >= current.start) return false
+  const sweptKeys = new Set(sweeps.map(item => item.periodKey))
+  let cursor = getConfiguredPeriod(earliest, startDay, profile.periodChanges)
+  while (cursor.start < current.start) {
+    if (!sweptKeys.has(cursor.key)) return true
+    const nextDate = new Date(`${cursor.end}T00:00:00Z`)
+    nextDate.setUTCDate(nextDate.getUTCDate() + 1)
+    const next = getConfiguredPeriod(nextDate.toISOString().slice(0, 10), startDay, profile.periodChanges)
+    if (next.start <= cursor.start) return true
+    cursor = next
+  }
+  return false
 }
 
 // ---- Store -------------------------------------------------------
@@ -99,22 +142,57 @@ function deriveSnapshot(state: { profile: Profile | null; buckets: Bucket[]; tra
 let loadInFlight: Promise<void> | null = null
 let requestedLoad = 0
 let lockRevision = 0
+const seededDbs = new WeakSet<MoneeDB>()
 
-const emptyLedger = () => ({ buckets: [] as Bucket[], categories: [] as Category[], transactions: [] as Transaction[],
-  recurringIncomes: [] as RecurringIncome[], goals: [] as Goal[], sweeps: [] as MonthSweep[], snapshot: null })
+const emptyLedger = () => ({
+  buckets: [] as Bucket[],
+  categories: [] as Category[],
+  transactions: [] as Transaction[],
+  recurringIncomes: [] as RecurringIncome[],
+  goals: [] as Goal[],
+  debts: [] as Debt[],
+  sweeps: [] as MonthSweep[],
+  snapshot: null,
+})
 
 async function readLedger() {
   const db = await openDatabase()
-  await seedDefaultData(db)
-  await runLazyEffects(db)
-  const read = db.transaction(['profile', 'buckets', 'categories', 'transactions', 'recurringIncomes', 'goals', 'monthSweeps'], 'readonly')
-  const [profile, buckets, categories, transactions, recurringIncomes, goals, sweeps] = await Promise.all([
-    read.objectStore('profile').get('profile'), read.objectStore('buckets').getAll(),
-    read.objectStore('categories').getAll(), read.objectStore('transactions').getAll(),
-    read.objectStore('recurringIncomes').getAll(), read.objectStore('goals').getAll(), read.objectStore('monthSweeps').getAll(),
+  if (!seededDbs.has(db)) {
+    await seedDefaultData(db)
+    seededDbs.add(db)
+  }
+  const read = db.transaction(
+    ['profile', 'buckets', 'categories', 'transactions', 'recurringIncomes', 'goals', 'debts', 'monthSweeps'],
+    'readonly',
+  )
+  let [profile, buckets, categories, transactions, recurringIncomes, goals, debts, sweeps] = await Promise.all([
+    read.objectStore('profile').get('profile'),
+    read.objectStore('buckets').getAll(),
+    read.objectStore('categories').getAll(),
+    read.objectStore('transactions').getAll(),
+    read.objectStore('recurringIncomes').getAll(),
+    read.objectStore('goals').getAll(),
+    read.objectStore('debts').getAll(),
+    read.objectStore('monthSweeps').getAll(),
   ])
   await read.done
-  return { profile: profile ?? null, buckets, categories, transactions, recurringIncomes, goals, sweeps, isLoaded: true }
+
+  if (hasPendingPeriodClosure(profile ?? null, transactions, sweeps, getToday())) {
+    const result = await runLazyEffects(db)
+    sweeps = result.sweeps
+  }
+
+  return {
+    profile: profile ?? null,
+    buckets,
+    categories,
+    transactions,
+    recurringIncomes,
+    goals,
+    debts,
+    sweeps,
+    isLoaded: true,
+  }
 }
 
 export const useMoneeStore = create<MoneeState>()((set, get) => ({
@@ -124,6 +202,7 @@ export const useMoneeStore = create<MoneeState>()((set, get) => ({
   transactions:     [],
   recurringIncomes: [],
   goals:            [],
+  debts:            [],
   sweeps:           [],
   snapshot:         null,
   isLoaded:         false,
@@ -152,20 +231,20 @@ export const useMoneeStore = create<MoneeState>()((set, get) => ({
     loadInFlight = (async () => {
       let revision: number
       do {
-      revision = requestedLoad
-      const nextState = await readLedger()
-      const { profile } = nextState
-      set(previous => {
-        const hasPin = Boolean(profile?.pinHash && profile.pinSalt)
-        const isLocked = profile
-          ? hasPin && (previous.isLocked || !previous.profile || previous.profile.pinHash !== profile.pinHash
-            || previous.profile.pinSalt !== profile.pinSalt)
-          : previous.isLocked
-        // Keep only the profile needed by PinScreen while locked. Refreshes must not restore ledger memory.
-        // No profile means first-run onboarding still needs the seeded buckets/categories.
-        return isLocked && profile ? { ...nextState, ...emptyLedger(), isLocked }
-          : { ...nextState, snapshot: deriveSnapshot(nextState), isLocked }
-      })
+        revision = requestedLoad
+        const nextState = await readLedger()
+        const { profile } = nextState
+        set(previous => {
+          const hasPin = Boolean(profile?.pinHash && profile.pinSalt)
+          const isLocked = profile
+            ? hasPin && (previous.isLocked || !previous.profile || previous.profile.pinHash !== profile.pinHash
+              || previous.profile.pinSalt !== profile.pinSalt)
+            : previous.isLocked
+          // Keep only the profile needed by PinScreen while locked. Refreshes must not restore ledger memory.
+          // No profile means first-run onboarding still needs the seeded buckets/categories.
+          return isLocked && profile ? { ...nextState, ...emptyLedger(), isLocked }
+            : { ...nextState, snapshot: deriveSnapshot(nextState), isLocked }
+        })
       } while (revision !== requestedLoad)
     })()
     try { await loadInFlight }
@@ -217,7 +296,9 @@ export const useMoneeStore = create<MoneeState>()((set, get) => ({
   addTransaction: async (t) => {
     const before = get().snapshot
     const db = await openDatabase()
-    await runLazyEffects(db)
+    if (hasPendingPeriodClosure(get().profile, get().transactions, get().sweeps, getToday())) {
+      await runLazyEffects(db)
+    }
     try {
       await persistTransaction(db, t)
     } catch (error) {
@@ -232,7 +313,9 @@ export const useMoneeStore = create<MoneeState>()((set, get) => ({
   saveReceiptExpenses: async (items) => {
     const before = get().snapshot
     const db = await openDatabase()
-    await runLazyEffects(db)
+    if (hasPendingPeriodClosure(get().profile, get().transactions, get().sweeps, getToday())) {
+      await runLazyEffects(db)
+    }
     let changed: boolean
     try { changed = await persistReceiptExpenses(db, items) }
     catch (error) { announceMascotError(error); throw error }
@@ -246,7 +329,9 @@ export const useMoneeStore = create<MoneeState>()((set, get) => ({
   updateTransaction: async (t, expected) => {
     const before = get().snapshot
     const db = await openDatabase()
-    await runLazyEffects(db)
+    if (hasPendingPeriodClosure(get().profile, get().transactions, get().sweeps, getToday())) {
+      await runLazyEffects(db)
+    }
     try {
       await persistTransaction(db, t, expected ?? get().transactions.find(item => item.id === t.id))
     } catch (error) {
@@ -308,9 +393,10 @@ export const useMoneeStore = create<MoneeState>()((set, get) => ({
     await validateDeleteAllData(db, input)
     await deleteAccountLedger()
     await persistDeleteAllData(db, input)
+    seededDbs.delete(db)
     set({
       profile: null, buckets: [], categories: [], transactions: [], recurringIncomes: [],
-      goals: [], sweeps: [], snapshot: null, isLoaded: true, isLocked: false,
+      goals: [], debts: [], sweeps: [], snapshot: null, isLoaded: true, isLocked: false,
     })
     notifyDataChanged()
   },
@@ -323,7 +409,10 @@ export const useMoneeStore = create<MoneeState>()((set, get) => ({
 
   recordSavingsExpense: async (input) => {
     const before = get().snapshot
-    const db = await openDatabase(); await runLazyEffects(db)
+    const db = await openDatabase()
+    if (hasPendingPeriodClosure(get().profile, get().transactions, get().sweeps, getToday())) {
+      await runLazyEffects(db)
+    }
     let saved: Transaction
     try {
       saved = await recordSavingsExpense(db, input)
@@ -337,7 +426,10 @@ export const useMoneeStore = create<MoneeState>()((set, get) => ({
   },
   recordSavingsDeposit: async (input) => {
     const before = get().snapshot
-    const db = await openDatabase(); await runLazyEffects(db)
+    const db = await openDatabase()
+    if (hasPendingPeriodClosure(get().profile, get().transactions, get().sweeps, getToday())) {
+      await runLazyEffects(db)
+    }
     let saved: Transaction
     try {
       saved = await recordSavingsDeposit(db, input)
@@ -360,8 +452,66 @@ export const useMoneeStore = create<MoneeState>()((set, get) => ({
     await get().load(); notifyDataChanged()
   },
   useGoal: async (id, expectedTarget) => {
-    const db = await openDatabase(); await runLazyEffects(db)
+    const db = await openDatabase()
+    if (hasPendingPeriodClosure(get().profile, get().transactions, get().sweeps, getToday())) {
+      await runLazyEffects(db)
+    }
     await commitGoalUse(db, id, expectedTarget)
+    await get().load(); notifyDataChanged()
+  },
+
+  createDebt: async (input) => {
+    const before = get().snapshot
+    const db = await openDatabase()
+    if (hasPendingPeriodClosure(get().profile, get().transactions, get().sweeps, getToday())) {
+      await runLazyEffects(db)
+    }
+    let result: { debt: Debt; transaction?: Transaction }
+    try {
+      result = await persistCreateDebt(db, input)
+    } catch (error) {
+      announceMascotError(error)
+      throw error
+    }
+    await get().load(); notifyDataChanged()
+    if (result.transaction) {
+      announceMascotTransaction(result.transaction, get().snapshot)
+      announceMilestone(before, get().snapshot)
+    }
+  },
+
+  recordDebtPayment: async (input) => {
+    const before = get().snapshot
+    const db = await openDatabase()
+    if (hasPendingPeriodClosure(get().profile, get().transactions, get().sweeps, getToday())) {
+      await runLazyEffects(db)
+    }
+    let result: { debt: Debt; transaction?: Transaction }
+    try {
+      result = await persistDebtPayment(db, input)
+    } catch (error) {
+      announceMascotError(error)
+      throw error
+    }
+    await get().load(); notifyDataChanged()
+    if (result.transaction) {
+      announceMascotTransaction(result.transaction, get().snapshot)
+      announceMilestone(before, get().snapshot)
+    }
+  },
+
+  updateDebtMeta: async (input) => {
+    const db = await openDatabase()
+    await persistDebtMeta(db, input)
+    await get().load(); notifyDataChanged()
+  },
+
+  deleteDebt: async (id) => {
+    const db = await openDatabase()
+    if (hasPendingPeriodClosure(get().profile, get().transactions, get().sweeps, getToday())) {
+      await runLazyEffects(db)
+    }
+    await persistDeleteDebt(db, id)
     await get().load(); notifyDataChanged()
   },
 }))

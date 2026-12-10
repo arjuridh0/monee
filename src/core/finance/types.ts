@@ -18,8 +18,18 @@ export type Timestamp = number
 export type Id = string
 
 // --- Enums ----------------------------------------------------
-export type TxType = 'income' | 'expense' | 'iuran' | 'savings_deposit' | 'savings_expense'
+export type TxType =
+  | 'income'
+  | 'expense'
+  | 'iuran'
+  | 'savings_deposit'
+  | 'savings_expense'
+  | 'debt_in'
+  | 'debt_out'
+
 export type SavingsSource = 'sisa' | 'allocation'
+export type DebtDirection = 'payable' | 'receivable'
+export type DebtSource = 'main' | SavingsSource
 export type MascotId = 'mochi' | 'luna' | 'bumi'
 
 // --- Profile --------------------------------------------------
@@ -43,7 +53,7 @@ export interface Profile {
 export interface Category {
   id: Id
   name: string
-  icon: string      // nama ikon Lucide
+  icon: string      // nama ikon Lucide atau emoji:<char>
   color: string     // hex tile
   type: 'expense' | 'income'
   isDefault: boolean
@@ -71,11 +81,11 @@ export interface Transaction {
   amount: Rupiah        // selalu positif
   date: DateStr
   note?: string
-  /** Wajib income/expense; savings_deposit = Tabungan; savings_expense tidak */
+  /** Wajib income/expense; savings_deposit = Tabungan; savings_expense/debt tidak */
   categoryId?: Id
   /** Wajib expense; savings_deposit = bucket Tabungan otomatis */
   bucketId?: Id
-  /** Wajib savings_expense */
+  /** Wajib savings_expense; opsional pada debt_in/debt_out jika memakai tabungan */
   savingsSource?: SavingsSource
   /** Default 0. Hanya dipakai expense. */
   refundedAmount?: Rupiah
@@ -83,6 +93,8 @@ export interface Transaction {
   deleted?: boolean
   /** Kalau dibuat dari template recurring income */
   recurringId?: Id
+  /** Jika terhubung ke catatan hutang/piutang */
+  debtId?: Id
   createdAt: Timestamp
   updatedAt: Timestamp
 }
@@ -123,6 +135,59 @@ export interface GoalProgress {
   allocated: Rupiah
   progressPct: number
   status: GoalStatus
+}
+
+// --- Debt / Receivable (Hutang & Piutang) ---------------------
+export interface DebtPayment {
+  id: Id
+  amount: Rupiah
+  date: DateStr
+  note?: string
+  affectBalance: boolean
+  source?: DebtSource
+  transactionId?: Id
+  createdAt: Timestamp
+}
+
+export interface Debt {
+  id: Id
+  /** payable = hutang saya ke orang; receivable = piutang (orang berhutang ke saya) */
+  direction: DebtDirection
+  personName: string
+  /** Nomor WhatsApp opsional untuk pengingat manual */
+  whatsapp?: string
+  amount: Rupiah
+  date: DateStr
+  dueDate?: DateStr
+  note?: string
+  /** Apakah pencatatan awal mempengaruhi saldo utama/tabungan */
+  affectBalance: boolean
+  source?: DebtSource
+  transactionId?: Id
+  payments: DebtPayment[]
+  deleted?: boolean
+  createdAt: Timestamp
+  updatedAt: Timestamp
+}
+
+export type DebtStatus = 'active' | 'settled'
+
+export interface DebtProgress {
+  debt: Debt
+  paidAmount: Rupiah
+  remainingAmount: Rupiah
+  progressPct: number
+  status: DebtStatus
+  isOverdue: boolean
+}
+
+export interface DebtSummary {
+  totalPayable: Rupiah
+  totalReceivable: Rupiah
+  activePayableCount: number
+  activeReceivableCount: number
+  overdueCount: number
+  items: DebtProgress[]
 }
 
 // --- Month Sweep ----------------------------------------------
@@ -177,16 +242,20 @@ export interface BalanceState {
   /** Pengeluaran termasuk iuran. */
   totalExpense: Rupiah
   totalSavingsDeposit: Rupiah
+  /** Uang masuk ke saldo utama dari hutang baru / terima bayaran piutang */
+  totalDebtIn?: Rupiah
+  /** Uang keluar dari saldo utama untuk memberi piutang / bayar hutang */
+  totalDebtOut?: Rupiah
   /** max(0, income - iuran); dasar jatah bucket. */
   allocatable: Rupiah
-  /** = income - expense(net, termasuk iuran) - deposit */
+  /** = income - expense(net, termasuk iuran) - deposit + debtIn - debtOut */
   balance: Rupiah
 }
 
 export interface SavingsBalances {
-  /** Saldo kompartemen Sisa (sweep - pengeluaran source sisa) */
+  /** Saldo kompartemen Sisa (sweep - pengeluaran source sisa +/- debt sisa) */
   sisaBalance: Rupiah
-  /** Saldo kompartemen Allocation (setoran - pengeluaran source allocation) */
+  /** Saldo kompartemen Allocation (setoran - pengeluaran source allocation +/- debt allocation) */
   allocationBalance: Rupiah
   totalSavings: Rupiah
 }

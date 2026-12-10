@@ -4,15 +4,15 @@ html { scroll-padding-block:24px calc(var(--bottom-nav-h) + 32px); }
 .app-shell .tab-content-stage { overflow-x:clip; overflow-clip-margin:4px; }
 .monee-brand { display:inline-flex; align-items:center; gap:9px; font:700 25px/1 var(--font-display); letter-spacing:-.02em; color:var(--text-primary); }
 .monee-brand img { width:34px; height:34px; border-radius:10px; }
-.app-shell .ui-button { min-height:48px; font-weight:600; transition:transform var(--dur-fast) var(--ease-out),border-color var(--dur-fast),box-shadow var(--dur-fast); }
+.app-shell .ui-button { min-height:48px; font-weight:600; transition:transform var(--dur-fast) var(--ease-out),border-color var(--dur-fast),box-shadow var(--dur-fast),background-color var(--dur-fast); }
 .app-shell .ui-card { border:1px solid var(--border-soft); }
-.app-shell .ui-button--primary { box-shadow:0 3px 8px color-mix(in srgb,var(--accent) 15%,transparent); }
+.app-shell .ui-button--primary { box-shadow:0 3px 10px color-mix(in srgb,var(--accent) 18%,transparent); }
 .app-shell .ui-button:enabled:hover { filter:none; border-color:currentColor; }
-.app-shell .ui-button:enabled:active { transform:translateY(1px) scale(.99); box-shadow:none; }
+.app-shell .ui-button:enabled:active { transform:translateY(1px) scale(.985); box-shadow:none; }
 .app-shell :is(input:not([type='checkbox']):not([type='radio']),select,textarea),.app-shell .rb-code-slot { border-color:var(--border-control); }
 .app-shell .ui-toggle-track { background:var(--border-control); box-shadow:none; }
 .app-shell .ui-toggle[aria-checked='true'] .ui-toggle-track { background:var(--accent); }
-.app-shell .ui-chip { font-weight:500; border-radius:8px; }
+.app-shell .ui-chip { font-weight:500; border-radius:10px; }
 .app-shell .ui-icon-button { border-radius:50%; background:var(--surface-2); color:var(--text-secondary); }
 .app-shell .ui-icon-button:hover { background:var(--accent-soft); color:var(--accent-ink); }
 .app-shell .rb-segment { border-radius:17px; padding:5px; }
@@ -36,7 +36,7 @@ html { scroll-padding-block:24px calc(var(--bottom-nav-h) + 32px); }
 .app-shell .nav-label { font-size:11px; font-weight:700; }
 .app-shell :is(.nav-item,.sidebar-item) { transition:color var(--dur-fast) var(--ease-out); }
 .app-shell .nav-add { transition:transform var(--dur-fast) var(--ease-out),background-color var(--dur-fast) var(--ease-out); }
-.app-shell .nav-add:enabled:active { transform:scale(.96); }
+.app-shell .nav-add:enabled:active { transform:scale(.95); }
 
 /* Rounded headings carry the character; body and currency stay quiet. */
 .app-shell .app-workspace { padding-top:26px; }
@@ -90,7 +90,7 @@ html { scroll-padding-block:24px calc(var(--bottom-nav-h) + 32px); }
 .app-shell .settings-group { gap:10px; }
 .app-shell .settings-group h2 { font:700 18px/1.2 var(--font-display); letter-spacing:0; text-transform:none; padding:0 2px; color:var(--text-primary); }
 .app-shell .settings-card { border:1px solid var(--border-soft); border-radius:20px; background:var(--surface); box-shadow:none; }
-.app-shell .settings-row { min-height:62px; padding:11px 14px; gap:12px; }
+.app-shell .settings-row { min-height:62px; padding:11px 14px; gap:12px; transition:background-color var(--dur-fast) var(--ease-out); }
 .app-shell .settings-row:not(:disabled):hover { background:var(--surface-2); }
 .app-shell .settings-tile { width:34px; height:34px; flex-basis:34px; border-radius:11px; }
 .app-shell .settings-row-label { font-size:14px; font-weight:600; }

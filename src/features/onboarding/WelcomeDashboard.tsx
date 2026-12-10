@@ -1,7 +1,7 @@
 import { getConfiguredPeriod } from '@/core/finance/period-config'
 import { formatPercent } from '@/core/finance/percent'
 import { useEffect, useRef, useState } from 'react'
-import { ArrowDownLeft, ArrowUpRight, LockKeyhole, Plus } from 'lucide-react'
+import { ArrowDownLeft, ArrowUpRight, ChevronRight, HandCoins, LockKeyhole, Plus } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Button, Card, ProgressBar } from '@/components/ui/controls'
 import { Dialog } from '@/components/ui/Dialog'
@@ -53,12 +53,12 @@ function RecentTransaction({ transaction, buckets, categories }: {
   categories: Category[]
 }) {
   const rupiah = useRupiah()
-  const isIncome = transaction.type === 'income'
+  const isIncoming = transaction.type === 'income' || transaction.type === 'debt_in'
   const presentation = transactionPresentation(transaction, buckets, categories)
   const label = presentation.name
   const date = new Date(`${transaction.date}T00:00:00`).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })
   return <li className="welcome-transaction">
-    <span className={`welcome-transaction-icon${isIncome ? ' welcome-transaction-icon--income' : ''}`} style={{ background: presentation.color }} aria-hidden="true">
+    <span className={`welcome-transaction-icon${isIncoming ? ' welcome-transaction-icon--income' : ''}`} style={{ background: presentation.color }} aria-hidden="true">
       <CategoryIcon name={presentation.icon} />
     </span>
     <span className="welcome-transaction-copy"><strong>{label}</strong>
@@ -66,7 +66,7 @@ function RecentTransaction({ transaction, buckets, categories }: {
     </span>
     <span className="welcome-transaction-amount">
       <time dateTime={transaction.date}>{date}</time>
-      <strong className={`font-tabular ${isIncome ? 'money-income' : 'money-expense'}`}>{isIncome ? '+' : '−'}{rupiah(transaction.amount - (transaction.type === 'expense' ? transaction.refundedAmount ?? 0 : 0))}</strong>
+      <strong className={`font-tabular ${isIncoming ? 'money-income' : 'money-expense'}`}>{isIncoming ? '+' : '−'}{rupiah(transaction.amount - (transaction.type === 'expense' ? transaction.refundedAmount ?? 0 : 0))}</strong>
       {!!transaction.refundedAmount && <small>Refund {rupiah(transaction.refundedAmount)} · awal {rupiah(transaction.amount)}</small>}
     </span>
   </li>
@@ -82,6 +82,31 @@ function SavingsPockets({ snapshot, onOpenSavings }: { snapshot: FinanceSnapshot
       <span>Dari Allocation</span><strong className="font-tabular">{rupiah(snapshot.savings.allocationBalance)}</strong><small>Tujuan impianmu</small>
     </button>
   </div>
+}
+
+function ActiveDebtsSummary({ snapshot, onOpenDebts }: { snapshot: FinanceSnapshot; onOpenDebts: () => void }) {
+  const rupiah = useRupiah()
+  const { totalPayable, totalReceivable, activePayableCount, activeReceivableCount } = snapshot.debts
+  if (activePayableCount === 0 && activeReceivableCount === 0) return null
+  return (
+    <button
+      type="button"
+      className="dashboard-debts-card"
+      onClick={onOpenDebts}
+      aria-label={`Hutang aktif ${rupiah(totalPayable)}, piutang aktif ${rupiah(totalReceivable)}, buka Hutang`}
+    >
+      <span className="dashboard-debts-icon" aria-hidden="true"><HandCoins size={18} /></span>
+      <span className="dashboard-debts-copy">
+        <strong>Hutang &amp; Piutang aktif</strong>
+        <small className="font-tabular">
+          {activePayableCount > 0 && `Hutang ${rupiah(totalPayable)}`}
+          {activePayableCount > 0 && activeReceivableCount > 0 ? ' · ' : ''}
+          {activeReceivableCount > 0 && `Piutang ${rupiah(totalReceivable)}`}
+        </small>
+      </span>
+      <ChevronRight size={16} className="dashboard-debts-chevron" aria-hidden="true" />
+    </button>
+  )
 }
 
 function SavingsBack({ snapshot, transactions, sweeps, onDeposit, onSpend }: {
@@ -257,6 +282,7 @@ export function WelcomeDashboard() {
         </div>
       </section>
       <SavingsPockets snapshot={snapshot} onOpenSavings={() => navigate('/tabungan')} />
+      <ActiveDebtsSummary snapshot={snapshot} onOpenDebts={() => navigate('/tabungan?tab=hutang')} />
       <Button variant="secondary" onClick={() => setAdding(true)}><Plus size={18} aria-hidden="true" /> Tambah pemasukan</Button>
       </>}
       {savingsFlipped && <SavingsBack snapshot={snapshot} transactions={transactions} sweeps={sweeps}
@@ -266,6 +292,9 @@ export function WelcomeDashboard() {
       <p className="welcome-greeting">Aku {MASCOT_THEMES[profile?.mascotId ?? 'mochi'].name}. Yuk mulai catat!</p>
       <p>Mulai dari satu pemasukan. Jatahmu akan terbagi sesuai rencana yang sudah kamu pilih.</p>
       <Button onClick={() => setAdding(true)}><Plus size={18} aria-hidden="true" /> Tambah pemasukan</Button></div>}
+    {!savingsFlipped && snapshot && !hasIncome && (
+      <ActiveDebtsSummary snapshot={snapshot} onOpenDebts={() => navigate('/tabungan?tab=hutang')} />
+    )}
     {!savingsFlipped && recurringRows.length > 0 && <Card className="welcome-recurring">
       <div><h2>{dueRecurring.length > 0 ? 'Gaji bulan ini belum dicatat' : 'Gaji tercatat'}</h2>
         {recurringRows.map(({ recurring, status }) => <div className="welcome-recurring-row" key={recurring.id}>

@@ -16,11 +16,13 @@ export async function persistTransaction(db: MoneeDB, next: Transaction, expecte
       write.objectStore('categories').getAll(), write.objectStore('transactions').getAll(), write.objectStore('monthSweeps').getAll(),
     ])
     const previous = transactions.find(item => item.id === next.id)
-    if (!next.id.trim() || !['income', 'expense', 'iuran', 'savings_deposit', 'savings_expense'].includes(next.type)
+    const isDebtTx = next.type === 'debt_in' || next.type === 'debt_out'
+    if (!next.id.trim() || !['income', 'expense', 'iuran', 'savings_deposit', 'savings_expense', 'debt_in', 'debt_out'].includes(next.type)
       || !Number.isSafeInteger(next.createdAt) || next.createdAt < 0 || !Number.isSafeInteger(next.updatedAt) || next.updatedAt < 0
       || (next.note !== undefined && typeof next.note !== 'string')
       || (next.deleted !== undefined && typeof next.deleted !== 'boolean')
-      || (next.savingsSource !== undefined && next.type !== 'savings_expense')
+      || (next.savingsSource !== undefined && next.type !== 'savings_expense' && !isDebtTx)
+      || (next.debtId !== undefined && (!isDebtTx || typeof next.debtId !== 'string' || !next.debtId.trim()))
       || (next.recurringId !== undefined && (next.type !== 'income' || typeof next.recurringId !== 'string' || !next.recurringId.trim()))) {
       throw new Error('ERR_TRANSACTION_INVALID — Format transaksi tidak valid.')
     }
@@ -36,7 +38,14 @@ export async function persistTransaction(db: MoneeDB, next: Transaction, expecte
     if (!Number.isSafeInteger(next.refundedAmount ?? 0) || (next.refundedAmount ?? 0) < 0 || (next.refundedAmount ?? 0) > next.amount || (next.type !== 'expense' && (next.refundedAmount ?? 0) !== 0)) throw new Error('ERR_REFUND_INVALID — Nominal refund tidak valid.')
     const others = transactions.filter(item => item.id !== next.id)
     if (!next.deleted) {
-      if (next.type === 'savings_expense') {
+      if (isDebtTx) {
+        if (next.categoryId !== undefined || next.bucketId !== undefined) {
+          throw new Error('ERR_TRANSACTION_INVALID — Transaksi hutang/piutang tidak memakai kategori atau bucket.')
+        }
+        if (next.savingsSource !== undefined && next.savingsSource !== 'sisa' && next.savingsSource !== 'allocation') {
+          throw new Error('ERR_TRANSACTION_INVALID — Sumber dana tabungan tidak valid.')
+        }
+      } else if (next.type === 'savings_expense') {
         if (!next.note?.trim() || next.note.trim() === 'Darurat:') throw new Error('ERR_NOTE_REQUIRED — Catatan pengeluaran tabungan wajib diisi.')
         if (next.categoryId !== undefined || next.bucketId !== undefined) throw new Error('ERR_TRANSACTION_INVALID — Pengeluaran tabungan memakai sumber kompartemen.')
       } else if (next.type === 'iuran') {
@@ -91,4 +100,3 @@ export async function persistTransaction(db: MoneeDB, next: Transaction, expecte
     throw error
   }
 }
-

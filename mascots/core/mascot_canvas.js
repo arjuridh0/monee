@@ -13,6 +13,7 @@ export class MascotCanvas {
     this.ctx = canvas.getContext('2d');
     this.interactive = interactive;
     this.autoGabut = autoGabut;
+    this._paused = false;
     this._reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.p = { state: 'idle', t: 0, st: 0, yaw: 0, pitch: 0, blink: 0, squash: 0, petting: false };
     this.target = { yaw: 0, pitch: 0 };
@@ -34,6 +35,13 @@ export class MascotCanvas {
     if (this._reduced) {
       this.p.t = this.p.st = this.p.yaw = this.p.pitch = this.p.blink = this.p.squash = 0;
     }
+    this._sync();
+  }
+
+  setPaused(paused) {
+    const next = Boolean(paused);
+    if (this._paused === next) return;
+    this._paused = next;
     this._sync();
   }
 
@@ -94,7 +102,7 @@ export class MascotCanvas {
     this.running = true;
     this._loop = (now) => {
       this.raf = 0;
-      if (!this.running || document.hidden || this.reduced) return;
+      if (!this.running || document.hidden || this._paused || this.reduced) return;
       const dt = Math.min((now - this._last) / 1000, 0.1);
       this._last = now;
       this._update(dt);
@@ -105,14 +113,14 @@ export class MascotCanvas {
   }
 
   _invalidate() {
-    if (this.running && this.reduced && !document.hidden) this._render();
+    if (this.running && this.reduced && !document.hidden && !this._paused) this._render();
   }
 
   _sync() {
     if (!this.running) return;
     if (this.raf) cancelAnimationFrame(this.raf);
     this.raf = 0;
-    if (document.hidden) return;
+    if (document.hidden || this._paused) return;
     this._render();
     if (!this.reduced) {
       this._last = performance.now();

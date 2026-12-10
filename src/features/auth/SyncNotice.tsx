@@ -11,13 +11,16 @@ import './account.css'
 interface ConflictView { collection: Collection; id: string; local: Record<string, unknown> | null; remote: { record: Record<string, unknown> | null; deleted: boolean } }
 
 function collectionLabel(collection: Collection): string {
-  return ({ profile: 'Profil', buckets: 'Bucket', categories: 'Kategori', transactions: 'Transaksi',
-    recurringIncomes: 'Pemasukan rutin', goals: 'Tujuan', monthSweeps: 'Sisa periode' })[collection]
+  return ({
+    profile: 'Profil', buckets: 'Bucket', categories: 'Kategori', transactions: 'Transaksi',
+    recurringIncomes: 'Pemasukan rutin', goals: 'Tujuan', debts: 'Hutang & Piutang', monthSweeps: 'Sisa periode',
+  })[collection]
 }
 
 function brief(record: Record<string, unknown> | null, deleted = false): string {
   if (deleted) return 'Dihapus di perangkat lain'
   if (!record) return 'Tidak ada data'
+  if (typeof record.personName === 'string' && typeof record.amount === 'number') return `${record.personName} · ${formatRupiah(record.amount)}`
   if (typeof record.amount === 'number') return formatRupiah(record.amount)
   if (typeof record.name === 'string') return record.name
   return 'Perubahan data'

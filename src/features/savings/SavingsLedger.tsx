@@ -15,13 +15,34 @@ export function SavingsLedger() {
   const [source, setSource] = useState<SavingsSource | 'all'>('all')
   const [selected, setSelected] = useState<Transaction | null>(null)
   const rows = [
-    ...sweeps.map(sweep => ({ id: `sweep:${sweep.id}`, source: 'sisa', incoming: true, amount: sweep.amount,
+    ...sweeps.map(sweep => ({
+      id: `sweep:${sweep.id}`, source: 'sisa', incoming: true, editable: false, amount: sweep.amount,
       title: `Sisa periode ${periodLabel(sweep.periodKey)}`, note: '', time: sweep.sweptAt,
-      date: new Date(sweep.sweptAt + 7 * 60 * 60 * 1000).toISOString().slice(0, 10) })),
-    ...transactions.filter(tx => !tx.deleted && (tx.type === 'savings_deposit' || tx.type === 'savings_expense'))
-      .map(tx => ({ id: `transaction:${tx.id}`, source: tx.type === 'savings_deposit' ? 'allocation' : tx.savingsSource,
-        incoming: tx.type === 'savings_deposit', amount: tx.amount, title: tx.type === 'savings_deposit' ? 'Setoran tabungan' : tx.note || 'Pakai tabungan',
-        note: tx.type === 'savings_deposit' ? tx.note ?? '' : '', time: tx.createdAt, date: tx.date })),
+      date: new Date(sweep.sweptAt + 7 * 60 * 60 * 1000).toISOString().slice(0, 10),
+    })),
+    ...transactions.filter(tx => !tx.deleted && (
+      tx.type === 'savings_deposit'
+      || tx.type === 'savings_expense'
+      || ((tx.type === 'debt_in' || tx.type === 'debt_out') && Boolean(tx.savingsSource))
+    )).map(tx => {
+      const isDebt = tx.type === 'debt_in' || tx.type === 'debt_out'
+      const incoming = tx.type === 'savings_deposit' || tx.type === 'debt_in'
+      return {
+        id: `transaction:${tx.id}`,
+        source: tx.type === 'savings_deposit' ? 'allocation' : tx.savingsSource,
+        incoming,
+        editable: tx.type === 'savings_expense',
+        amount: tx.amount,
+        title: tx.type === 'savings_deposit'
+          ? 'Setoran tabungan'
+          : isDebt
+            ? (tx.note || (incoming ? 'Dana hutang / piutang masuk' : 'Dana hutang / piutang keluar'))
+            : (tx.note || 'Pakai tabungan'),
+        note: tx.type === 'savings_deposit' ? tx.note ?? '' : '',
+        time: tx.createdAt,
+        date: tx.date,
+      }
+    }),
   ].filter(row => source === 'all' || row.source === source)
     .sort((a, b) => b.date.localeCompare(a.date) || b.time - a.time || a.id.localeCompare(b.id))
   return <section className="savings-ledger" aria-label="Ledger tabungan">
@@ -35,7 +56,7 @@ export function SavingsLedger() {
           <small>{row.source === 'sisa' ? 'Sisa' : 'Dari Allocation'} · <time dateTime={row.date}>{new Date(`${row.date}T00:00:00Z`).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })}</time></small>
         </div>
         <strong className="savings-ledger-amount font-tabular">{row.incoming ? '+' : '−'}{rupiah(row.amount)}</strong>
-        {!row.incoming && <Button variant="ghost" aria-label={`Detail ${row.title}`} onClick={() => {
+        {row.editable && <Button variant="ghost" aria-label={`Detail ${row.title}`} onClick={() => {
           setSelected(transactions.find(item => `transaction:${item.id}` === row.id) ?? null)
         }}>Detail</Button>}
       </li>)}

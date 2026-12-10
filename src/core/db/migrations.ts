@@ -1,4 +1,4 @@
-﻿/**
+/**
  * DB Migrations -- openDB + DBSchema typed (dok 08 SS2)
  * Context7: pakai DBSchema generic untuk full type safety di semua repo.
  * ponytail: 1 fungsi openDatabase, no class
@@ -7,7 +7,7 @@ import { openDB, type DBSchema, type IDBPDatabase } from 'idb'
 import { DB_NAME, DB_VERSION, STORE_DEFS, STORES } from './schema'
 import type {
   Profile, Category, Bucket, Transaction,
-  RecurringIncome, Goal, MonthSweep, LockoutState,
+  RecurringIncome, Goal, Debt, MonthSweep, LockoutState,
 } from '@/core/finance/types'
 
 interface MoneeSchema extends DBSchema {
@@ -17,6 +17,7 @@ interface MoneeSchema extends DBSchema {
   transactions:     { key: string; value: Transaction; indexes: { 'by-date': string; 'by-bucket': string; 'by-category': string; 'by-savings-source': string } }
   recurringIncomes: { key: string; value: RecurringIncome }
   goals:            { key: string; value: Goal;     indexes: { 'by-order': number } }
+  debts:            { key: string; value: Debt;     indexes: { 'by-direction': string; 'by-date': string } }
   monthSweeps:      { key: string; value: MonthSweep; indexes: { 'by-period': string } }
   settings:         { key: string; value: { key: string; value: unknown } }
   lockout:          { key: string; value: LockoutState & { key: string } }
@@ -104,17 +105,29 @@ export interface LegacyDataPreview {
   transactions: number
   recurringIncomes: number
   goals: number
+  debts?: number
   monthSweeps: number
 }
 
 async function inspectLegacyDatabase(): Promise<{ db: MoneeDB; preview: LegacyDataPreview }> {
   const db = await openAndCleanDatabase(DB_NAME, false)
-  const [profile, buckets, categories, transactions, recurringIncomes, goals, monthSweeps] = await Promise.all([
+  const [profile, buckets, categories, transactions, recurringIncomes, goals, debts, monthSweeps] = await Promise.all([
     db.get('profile', 'profile'), db.getAll('buckets'), db.getAll('categories'), db.getAll('transactions'),
-    db.getAll('recurringIncomes'), db.getAll('goals'), db.getAll('monthSweeps'),
+    db.getAll('recurringIncomes'), db.getAll('goals'), db.getAll('debts'), db.getAll('monthSweeps'),
   ])
-  return { db, preview: { profileName: profile?.name ?? null, buckets: buckets.length, categories: categories.length,
-    transactions: transactions.length, recurringIncomes: recurringIncomes.length, goals: goals.length, monthSweeps: monthSweeps.length } }
+  return {
+    db,
+    preview: {
+      profileName: profile?.name ?? null,
+      buckets: buckets.length,
+      categories: categories.length,
+      transactions: transactions.length,
+      recurringIncomes: recurringIncomes.length,
+      goals: goals.length,
+      debts: debts.length,
+      monthSweeps: monthSweeps.length,
+    },
+  }
 }
 
 /** Return a count preview; this never copies or removes local data. */
@@ -236,6 +249,14 @@ async function openAndCleanDatabase(databaseName: string, cache = true): Promise
           if (next.isSavings) savingsSeen = true
           await bucketCursor.update(next)
           bucketCursor = await bucketCursor.continue()
+        }
+      }
+
+      if (oldVersion < 3) {
+        if (!db.objectStoreNames.contains(STORES.debts as never)) {
+          const debtStore = db.createObjectStore(STORES.debts as never, { keyPath: 'id' })
+          debtStore.createIndex('by-direction' as never, 'direction' as never, { unique: false })
+          debtStore.createIndex('by-date' as never, 'date' as never, { unique: false })
         }
       }
     },

@@ -1,0 +1,510 @@
+.debts-panel {
+  display: grid;
+  gap: 16px;
+}
+
+.debts-hero-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.debts-hero-card {
+  display: grid;
+  gap: 6px;
+  padding: 15px 16px;
+  border-radius: 22px;
+}
+
+.debts-hero-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.debts-hero-icon {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+}
+
+.debts-hero-card--payable .debts-hero-icon {
+  background: #F7E3DE;
+  color: #8C3A2E;
+}
+
+.debts-hero-card--receivable .debts-hero-icon {
+  background: #DCEEE0;
+  color: #2F6B41;
+}
+
+.debts-hero-card strong {
+  font: 700 20px/1.15 var(--font-display);
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
+}
+
+.debts-hero-card small {
+  font-size: 11.5px;
+  color: var(--text-secondary);
+}
+
+.debts-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.debts-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.debts-filter-pill {
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 1px solid var(--border-hair);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease, transform 0.12s ease;
+}
+
+.debts-filter-pill:active { transform: scale(0.96); }
+.debts-filter-pill.is-active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+.debts-list {
+  display: grid;
+  gap: 10px;
+}
+
+.debt-card {
+  border: 1px solid var(--border-soft);
+  border-radius: 22px;
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.debt-card.is-expanded {
+  border-color: var(--accent);
+}
+
+.debt-card.is-settled {
+  opacity: 0.86;
+}
+
+.debt-card__head {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px;
+}
+
+.debt-card__summary {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+}
+
+.debt-card__dir-badge {
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+}
+
+.debt-card__dir-badge--payable {
+  background: #F7E3DE;
+  color: #8C3A2E;
+}
+
+.debt-card__dir-badge--receivable {
+  background: #DCEEE0;
+  color: #2F6B41;
+}
+
+.debt-card__info {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+
+.debt-card__title-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.debt-card__title-row strong {
+  font-size: 14.5px;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.debt-pill {
+  flex: 0 0 auto;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+.debt-pill--payable { background: #F7E3DE; color: #8C3A2E; }
+.debt-pill--receivable { background: #DCEEE0; color: #2F6B41; }
+.debt-pill--settled { background: var(--surface-2); color: var(--text-secondary); }
+.debt-pill--overdue { background: var(--st-danger-soft); color: var(--danger-ink); }
+
+.debt-card__sub {
+  font-size: 12px;
+  color: var(--text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.debt-card__amount-col {
+  display: grid;
+  justify-items: end;
+  gap: 2px;
+  text-align: right;
+}
+
+.debt-card__amount-col strong {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.debt-card__amount-col small {
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.debt-card__chevron {
+  flex: 0 0 auto;
+  color: var(--text-muted);
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.debt-card.is-expanded .debt-card__chevron {
+  transform: rotate(180deg);
+  color: var(--accent-ink);
+}
+
+.debt-card__quick-bar {
+  display: grid;
+  gap: 6px;
+}
+
+.debt-card__quick-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+  color: var(--text-secondary);
+}
+
+.debt-pay-btn {
+  min-height: 32px;
+  padding: 5px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.12s ease, background-color 0.14s ease;
+}
+.debt-pay-btn:active { transform: scale(0.95); }
+
+.debt-card__body { overflow: hidden; }
+.debt-card__body-inner {
+  display: grid;
+  gap: 14px;
+  padding: 14px 16px 16px;
+  border-top: 1px solid var(--border-soft);
+  background: color-mix(in srgb, var(--surface-2) 60%, var(--surface));
+}
+
+.debt-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.debt-meta-grid > div {
+  display: grid;
+  gap: 2px;
+}
+
+.debt-meta-grid span {
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.debt-meta-grid strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.debt-detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.debt-wa-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 42px;
+  padding: 8px 14px;
+  border: 1px solid #C3DFC9;
+  border-radius: 14px;
+  background: #EAF5EC;
+  color: #215A34;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: transform 0.12s ease, background-color 0.14s ease;
+}
+.debt-wa-link:active { transform: scale(0.97); }
+
+.debt-payments {
+  display: grid;
+  gap: 8px;
+}
+
+.debt-payments h3 {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-accessible);
+}
+
+.debt-payments__list {
+  display: grid;
+  gap: 6px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.debt-payments__list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border-soft);
+  color: var(--accent-ink);
+}
+
+.debt-payments__list li > div {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 1px;
+}
+
+.debt-payments__list li strong {
+  font-size: 12.5px;
+  color: var(--text-primary);
+}
+
+.debt-payments__list li small {
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.debt-payments__empty {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.debt-delete-btn {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--danger-ink);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.debt-delete-btn:hover { background: var(--st-danger-soft); }
+
+.debt-delete-confirm {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--st-danger-soft);
+  color: var(--danger-ink);
+  font-size: 12.5px;
+}
+.debt-delete-confirm > div {
+  display: flex;
+  gap: 8px;
+}
+
+.debts-empty {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 28px 20px;
+  text-align: center;
+}
+.debts-empty h2 { font: 700 18px/1.2 var(--font-display); }
+.debts-empty p { max-width: 36ch; font-size: 13px; color: var(--text-secondary); line-height: 1.45; }
+.debts-empty__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 4px; }
+
+/* Dialog form styles */
+.debt-form {
+  display: grid;
+  gap: 13px;
+}
+
+.debt-form__hint {
+  font-size: 12.5px;
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+
+.debt-form__row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.debt-balance-box {
+  display: grid;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--border-hair);
+  border-radius: 16px;
+  background: var(--surface-2);
+}
+
+.debt-balance-box__desc {
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  line-height: 1.4;
+}
+
+.debt-source-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.debt-source-chip {
+  display: grid;
+  gap: 2px;
+  padding: 9px 8px;
+  border: 1px solid var(--border-hair);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background-color 0.14s ease, transform 0.12s ease;
+}
+
+.debt-source-chip strong { font-size: 11.5px; font-weight: 700; }
+.debt-source-chip span { font-size: 11px; color: var(--text-secondary); }
+.debt-source-chip:active { transform: scale(0.97); }
+.debt-source-chip.is-active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.debt-source-chip.is-active strong,
+.debt-source-chip.is-active span { color: var(--accent-ink); }
+
+.debt-remaining-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--border-hair);
+}
+.debt-remaining-banner span { font-size: 12.5px; color: var(--text-secondary); font-weight: 600; }
+.debt-remaining-banner strong { font: 700 18px/1 var(--font-display); color: var(--text-primary); }
+
+.debt-quick-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.debt-quick-chip {
+  min-height: 34px;
+  padding: 6px 11px;
+  border: 1px solid var(--border-hair);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.debt-quick-chip.is-active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+.debt-dialog-actions {
+  display: flex;
+  gap: 8px;
+}
+.debt-dialog-actions .ui-button { flex: 1 1 auto; }
+
+@media (max-width: 420px) {
+  .debts-hero-grid { grid-template-columns: minmax(0, 1fr); }
+  .debt-form__row { grid-template-columns: minmax(0, 1fr); }
+  .debt-source-grid { grid-template-columns: minmax(0, 1fr); }
+}

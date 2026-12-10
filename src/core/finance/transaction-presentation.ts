@@ -4,11 +4,11 @@ import type { Bucket, Category, Transaction } from './types'
 export function defaultCategoryId(categories: Category[], type: Transaction['type'], previous?: string): string {
   if (type === 'savings_deposit') return 'cat-tabungan'
   if (type === 'iuran') return 'cat-iuran'
-  const categoryType = type === 'income' ? 'income' : 'expense'
+  const categoryType = type === 'income' || type === 'debt_in' ? 'income' : 'expense'
   const available = categories.filter(item => item.type === categoryType
     && item.id !== 'cat-tabungan' && item.id !== 'cat-iuran')
   return available.find(item => item.id === previous)?.id
-    ?? available.find(item => item.id === (type === 'income' ? 'cat-gaji' : 'cat-lain-exp'))?.id
+    ?? available.find(item => item.id === (categoryType === 'income' ? 'cat-gaji' : 'cat-lain-exp'))?.id
     ?? available[0]?.id ?? ''
 }
 
@@ -18,6 +18,22 @@ export function transactionPresentation(transaction: Transaction, buckets: Bucke
   const income = transaction.type === 'income'
   const deposit = transaction.type === 'savings_deposit'
   const iuran = transaction.type === 'iuran'
+  const debtIn = transaction.type === 'debt_in'
+  const debtOut = transaction.type === 'debt_out'
+  if (debtIn) {
+    return {
+      name: 'Hutang / Piutang Masuk',
+      icon: 'hand-heart',
+      color: '#DCEEE0',
+    }
+  }
+  if (debtOut) {
+    return {
+      name: 'Hutang / Piutang Keluar',
+      icon: 'receipt',
+      color: '#FBE3CE',
+    }
+  }
   return {
     name: income ? 'Pemasukan'
       : deposit ? 'Setoran tabungan'

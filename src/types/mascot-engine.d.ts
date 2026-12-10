@@ -17,6 +17,7 @@ declare module '@mascots/core/mascot_canvas.js' {
       autoGabut?: boolean
     })
     reduced: boolean
+    setPaused(paused: boolean): void
     setMascot(id: MascotId): void
     setState(state: MascotState): void
     resize(width: number): void

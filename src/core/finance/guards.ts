@@ -72,9 +72,9 @@ export function validateTransaction(tx: Transaction, ctx: GuardContext): Validat
     return fail('ERR_AMOUNT_INVALID', 'Nominal harus lebih dari 0.')
   }
 
-  if (tx.type === 'income') return OK
+  if (tx.type === 'income' || tx.type === 'debt_in') return OK
 
-  if (tx.type === 'savings_expense') {
+  if (tx.type === 'savings_expense' || (tx.type === 'debt_out' && tx.savingsSource)) {
     if (tx.savingsSource !== 'sisa' && tx.savingsSource !== 'allocation') {
       return fail('ERR_SAVINGS_SOURCE', 'Sumber dana tabungan wajib diisi.')
     }

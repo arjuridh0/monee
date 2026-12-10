@@ -17,6 +17,14 @@ export function hasSafeFinanceTotals(transactions: Transaction[], sweeps: MonthS
     if (item.type === 'iuran') spending += item.amount
     if (item.type === 'savings_deposit') { spending += item.amount; savingsIn += item.amount }
     if (item.type === 'savings_expense') savingsOut += item.amount
+    if (item.type === 'debt_in') {
+      if (item.savingsSource) savingsIn += item.amount
+      else income += item.amount
+    }
+    if (item.type === 'debt_out') {
+      if (item.savingsSource) savingsOut += item.amount
+      else spending += item.amount
+    }
     if (![income, spending, savingsIn, savingsOut].every(Number.isSafeInteger)) return false
   }
   // Every accepted ledger must also be closable later, without importing a latent overflow.

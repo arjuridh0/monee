@@ -1,4 +1,5 @@
 .savings-screen { display: grid; gap: 20px; }
+.savings-tab-panel { display: grid; gap: 20px; min-width: 0; }
 .savings-header p { color: var(--text-accessible); font-size: 13px; font-weight: 700; }
 .savings-header h1 { font: 800 34px/1.2 var(--font-display); }
 .savings-hero { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: var(--accent); color: var(--text-on-accent); }
@@ -68,13 +69,13 @@
 
 @media (min-width: 1280px) {
   @container (min-width: 600px) {
-    .savings-screen { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .savings-header,
-    .savings-screen > section[aria-label="Total tabungan"],
-    .savings-empty,
-    .savings-hint,
-    .savings-goals,
-    .savings-ledger { grid-column: 1 / -1; }
+    .savings-tab-panel { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .savings-tab-panel > section[aria-label="Total tabungan"],
+    .savings-tab-panel > .savings-empty,
+    .savings-tab-panel > .savings-hint,
+    .savings-tab-panel > .savings-goals,
+    .savings-tab-panel > .savings-ledger,
+    .savings-tab-panel > .debts-panel { grid-column: 1 / -1; }
     .savings-goal-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
 }

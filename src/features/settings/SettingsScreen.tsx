@@ -39,7 +39,7 @@ import './settings.css'
 const MascotCarousel = lazy(() => import('@/features/mascot/MascotCarousel').then(module => ({ default: module.MascotCarousel })))
 const VoiceServiceSheet = lazy(() => import('@/features/voice/VoiceServiceSheet').then(module => ({ default: module.VoiceServiceSheet })))
 
-type Sheet = 'name' | 'mascot' | 'currency' | 'allocation' | 'buckets' | 'period' | 'recurring' | 'iuran' | 'pin' | 'account-pin' | 'legacy' | 'about' | 'backup-export' | 'backup-import' | 'delete-all' | 'voice' | null
+type Sheet = 'name' | 'mascot' | 'currency' | 'buckets' | 'period' | 'recurring' | 'iuran' | 'pin' | 'account-pin' | 'legacy' | 'about' | 'backup-export' | 'backup-import' | 'delete-all' | 'voice' | null
 type Tone = 'accent' | 'violet' | 'gold' | 'peach' | 'green' | 'brown' | 'danger'
 
 export function SettingsScreen() {
@@ -49,7 +49,6 @@ export function SettingsScreen() {
   const recurringIncomes = useMoneeStore(state => state.recurringIncomes)
   const iuranName = useMoneeStore(state => state.categories.find(item => item.id === 'cat-iuran')?.name ?? 'Iuran / Cicilan')
   const saveProfile = useMoneeStore(state => state.saveProfile)
-  const saveBuckets = useMoneeStore(state => state.saveBuckets)
   const changePin = useMoneeStore(state => state.changePin)
   const deleteAllData = useMoneeStore(state => state.deleteAllData)
   const rupiah = useRupiah()
@@ -79,9 +78,8 @@ export function SettingsScreen() {
     </SettingsGroup>
 
     <SettingsGroup title="Uang & Bucket">
-      <SettingRow icon={ChartPie} tone="gold" label="Alokasi Bucket" value={`${buckets.length} bucket · nama & jatah`}
-        onClick={() => setSheet('allocation')} />
-      <SettingRow icon={ChartPie} tone="green" label="Kelola Bucket" value="Tambah, ikon & warna" onClick={() => setSheet('buckets')} />
+      <SettingRow icon={ChartPie} tone="green" label="Bucket & Alokasi" value={`${buckets.length} bucket · ikon & jatah`}
+        onClick={() => setSheet('buckets')} />
       <SettingRow icon={Banknote} tone="gold" label={iuranName} value="Nama & ikon" onClick={() => setSheet('iuran')} />
       <SettingRow icon={Repeat} tone="gold" label="Awal Periode" value={`Tanggal ${profile.periodChanges?.slice(-1)[0]?.startDay ?? profile.periodStartDay}`}
         onClick={() => setSheet('period')} />
@@ -126,9 +124,8 @@ export function SettingsScreen() {
       onSaved={() => saved('Maskot & tema diperbarui.')} />}
     {sheet === 'currency' && <CurrencySheet profile={profile} saveProfile={saveProfile} rupiah={rupiah}
       onClose={() => setSheet(null)} onSaved={() => saved('Format rupiah diperbarui.')} />}
-    {sheet === 'allocation' && <AllocationSheet buckets={buckets} saveBuckets={saveBuckets}
-      onClose={() => setSheet(null)} onSaved={() => saved('Alokasi bucket diperbarui.')} />}
-    {sheet === 'buckets' && <BucketManagerSheet onClose={() => setSheet(null)} />}
+    {sheet === 'buckets' && <BucketManagerSheet onClose={() => setSheet(null)}
+      onSaved={() => saved('Bucket & alokasi diperbarui.')} />}
     {sheet === 'period' && <PeriodSettingsSheet onClose={() => setSheet(null)} />}
     {sheet === 'recurring' && <RecurringIncomeManagerSheet onClose={() => setSheet(null)} />}
     {sheet === 'iuran' && <IuranSettingsSheet onClose={() => setSheet(null)}
@@ -205,7 +202,7 @@ function DeleteAllSheet({ expectedPinHash, deleteAllData, onClose }: {
     <form className="settings-form" onSubmit={event => { void submit(event) }}>
       <div className="settings-warning"><TriangleAlert size={20} aria-hidden="true" /><div>
         <strong>Tindakan ini tidak bisa dibatalkan</strong>
-        <p>Semua transaksi, bucket, tujuan, dan pengaturan akun akan dihapus permanen dari semua perangkat. Akunmu tetap ada dan bisa membuat ledger baru.</p>
+        <p>Semua transaksi, bucket, tujuan, hutang, dan pengaturan akun akan dihapus permanen dari semua perangkat. Akunmu tetap ada dan bisa membuat ledger baru.</p>
       </div></div>
       {expectedPinHash && <CodeSlots ariaLabel="PIN untuk konfirmasi hapus" value={pin} disabled={busy}
         onChange={value => { setPin(value); setError('') }} />
@@ -270,7 +267,7 @@ function BackupSheet({ mode, onClose, onImported }: {
     {mode === 'export' ? <form className="settings-form" onSubmit={event => { void exportFile(event) }}>
       <div className="settings-warning"><Lock size={20} aria-hidden="true" /><div>
         <strong>File berisi data sensitif</strong>
-        <p>Backup mencakup transaksi, nama, hash PIN, dan pengaturan. Simpan file di tempat pribadi. File JSON biasa tidak dienkripsi.</p>
+        <p>Backup mencakup transaksi, hutang/piutang, nama, hash PIN, dan pengaturan. Simpan file di tempat pribadi. File JSON biasa tidak dienkripsi.</p>
       </div></div>
       <Toggle label="Enkripsi dengan passphrase" checked={encrypted} disabled={busy} onChange={setEncrypted} />
       {encrypted && <TextField label="Passphrase (minimal 8 karakter)" type="password" value={passphrase}
@@ -434,11 +431,11 @@ export function AllocationSheet({ buckets, saveBuckets, onClose, onSaved }: {
     setError('')
     try {
       await saveBuckets(ordered.map((bucket, index) => ({
-          ...bucket,
-          name: names[index]!.trim(),
-          allocPercent: parsed[index]!,
-          allowOverbudget: permissions[index]!,
-        })), expected)
+        ...bucket,
+        name: names[index]!.trim(),
+        allocPercent: parsed[index]!,
+        allowOverbudget: permissions[index]!,
+      })), expected)
       onSaved()
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Alokasi belum tersimpan. Coba lagi, ya.')

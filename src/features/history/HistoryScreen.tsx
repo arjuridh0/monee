@@ -1,5 +1,6 @@
 import { getConfiguredPeriod, offsetPeriod } from '@/core/finance/period-config'
 import { useMemo, useState } from 'react'
+import { useInRouterContext, useNavigate } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, ChevronDown, SlidersHorizontal } from 'lucide-react'
 import { Button, Card, TextField } from '@/components/ui/controls'
 import { DateField } from '@/components/ui/DateField'
@@ -56,11 +57,23 @@ function typeLabel(type: Transaction['type']) {
   if (type === 'income') return 'Pemasukan'
   if (type === 'savings_deposit') return 'Setoran tabungan'
   if (type === 'savings_expense') return 'Pengeluaran tabungan'
+  if (type === 'debt_in') return 'Hutang / Piutang masuk'
+  if (type === 'debt_out') return 'Hutang / Piutang keluar'
   return 'Pengeluaran'
+}
+
+function DebtShortcutButton({ onClose }: { onClose: () => void }) {
+  const navigate = useNavigate()
+  return (
+    <Button variant="secondary" onClick={() => { onClose(); navigate('/tabungan?tab=hutang') }}>
+      Kelola di Tabungan → Hutang
+    </Button>
+  )
 }
 
 function TransactionDetail({ transaction, onClose, locked }: { transaction: Transaction; onClose: () => void; locked: boolean }) {
   const rupiah = useRupiah()
+  const inRouter = useInRouterContext()
   const categories = useMoneeStore(state => state.categories)
   const buckets = useMoneeStore(state => state.buckets)
   const transactions = useMoneeStore(state => state.transactions)
@@ -77,6 +90,7 @@ function TransactionDetail({ transaction, onClose, locked }: { transaction: Tran
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [phase, setPhase] = useState('idle')
+  const isDebtTx = current.type === 'debt_in' || current.type === 'debt_out'
   const currentBucket = buckets.find(item => item.id === current.bucketId)
   const iuranName = categories.find(item => item.id === 'cat-iuran')?.name ?? 'Iuran / Cicilan'
   const editableBuckets = buckets.filter(item => !item.isSavings).sort((a, b) => a.sortOrder - b.sortOrder)
@@ -154,7 +168,14 @@ function TransactionDetail({ transaction, onClose, locked }: { transaction: Tran
         {current.note && <div><dt>Catatan</dt><dd>{current.note}</dd></div>}
         {(current.refundedAmount ?? 0) > 0 && <div><dt>Refund</dt><dd>{rupiah(current.refundedAmount ?? 0)}</dd></div>}
       </dl>
-      {locked ? <p className="history-locked-note" role="status">Periode ini sudah ditutup. Transaksi hanya bisa dilihat.</p> : <div className="history-actions">
+      {isDebtTx ? (
+        <div className="history-actions">
+          <p className="history-locked-note" role="status">
+            Transaksi ini terhubung dengan buku Hutang &amp; Piutang agar sisa cicilan selalu cocok.
+          </p>
+          {inRouter && <DebtShortcutButton onClose={onClose} />}
+        </div>
+      ) : locked ? <p className="history-locked-note" role="status">Periode ini sudah ditutup. Transaksi hanya bisa dilihat.</p> : <div className="history-actions">
         <Button variant="secondary" onClick={() => { setAmount(String(current.amount)); setType(current.type); setDate(current.date); setBucketId(current.bucketId ?? ''); setNote(current.note ?? ''); setMode('edit'); setError('') }}>Edit transaksi</Button>
         {current.type === 'expense' && (current.refundedAmount ?? 0) < current.amount && <Button variant="secondary" onClick={() => { setMode('refund'); setError('') }}>Refund</Button>}
         <Button variant="ghost" onClick={() => { setMode('delete'); setError('') }}>Hapus transaksi</Button>
@@ -211,7 +232,11 @@ export function HistoryScreen() {
   const range = customRange
     ? { start: dateFrom || '0001-01-01', end: dateTo || today, key: 'custom' }
     : getRange(mode, today, offset, profile?.periodStartDay ?? 1, profile?.periodChanges)
-  const mainTransactions = transactions.filter(transaction => !transaction.deleted && transaction.type !== 'savings_expense')
+  const mainTransactions = transactions.filter(transaction =>
+    !transaction.deleted
+    && transaction.type !== 'savings_expense'
+    && !((transaction.type === 'debt_in' || transaction.type === 'debt_out') && transaction.savingsSource),
+  )
   const periodTransactions = mainTransactions.filter(transaction => isInPeriod(transaction.date, range))
   const summary = calcBalance(periodTransactions)
   const visibleTransactions = periodTransactions.filter(transaction => {
@@ -292,6 +317,7 @@ export function HistoryScreen() {
           onChange={event => setTypeFilter(event.target.value as TypeFilter)}>
           <option value="all">Semua jenis</option><option value="income">Pemasukan</option>
           <option value="expense">Pengeluaran</option><option value="savings_deposit">Setoran tabungan</option>
+          <option value="debt_in">Hutang / Piutang masuk</option><option value="debt_out">Hutang / Piutang keluar</option>
         </select></label>
         <label htmlFor="history-bucket">Bucket<select id="history-bucket" aria-label="Filter bucket" value={bucketFilter}
           onChange={event => setBucketFilter(event.target.value)}>
@@ -314,18 +340,18 @@ export function HistoryScreen() {
         <header><h2>{displayDate(group.date, { weekday: 'long', day: 'numeric', month: 'short' })}</h2>
           <span className="font-tabular">{rupiah(group.totals.balance)}</span></header>
         <Card><ul>{group.items.map(transaction => {
-          const income = transaction.type === 'income'
+          const incoming = transaction.type === 'income' || transaction.type === 'debt_in'
           const presentation = transactionPresentation(transaction, buckets, categories)
           const label = presentation.name
           return <li key={transaction.id}>
             <button type="button" className="history-transaction" onClick={() => setSelected(transaction)}
               aria-label={`${label}${transaction.note ? `, ${transaction.note}` : ''}, ${rupiah(transaction.amount - (transaction.type === 'expense' ? transaction.refundedAmount ?? 0 : 0))}${transaction.refundedAmount ? `, refund ${rupiah(transaction.refundedAmount)}` : ''}`}>
-              <span className={`history-transaction-icon${income ? ' is-income' : ''}`} style={{ background: presentation.color }} aria-hidden="true">
+              <span className={`history-transaction-icon${incoming ? ' is-income' : ''}`} style={{ background: presentation.color }} aria-hidden="true">
                 <CategoryIcon name={presentation.icon} size={18} />
               </span>
               <span className="history-transaction-copy"><strong>{label}</strong>{transaction.note && <small>{transaction.note}</small>}
                 {!!transaction.refundedAmount && <small>Refund {rupiah(transaction.refundedAmount)} · awal {rupiah(transaction.amount)}</small>}</span>
-              <strong className={`font-tabular ${income ? 'history-amount-income' : 'history-amount-expense'}`}>{income ? '+' : '−'}{rupiah(transaction.amount - (transaction.type === 'expense' ? transaction.refundedAmount ?? 0 : 0))}</strong>
+              <strong className={`font-tabular ${incoming ? 'history-amount-income' : 'history-amount-expense'}`}>{incoming ? '+' : '−'}{rupiah(transaction.amount - (transaction.type === 'expense' ? transaction.refundedAmount ?? 0 : 0))}</strong>
             </button>
           </li>
         })}</ul></Card>

@@ -4,8 +4,8 @@
  * ponytail: 1 entry point, re-export tipe turunan
  */
 import type {
-  Transaction, Bucket, MonthSweep, Goal, RecurringIncome,
-  BalanceState, BucketProgress, SavingsState, PeriodBounds, Profile,
+  Transaction, Bucket, MonthSweep, Goal, RecurringIncome, Debt,
+  BalanceState, BucketProgress, SavingsState, DebtSummary, PeriodBounds, Profile,
 } from './types'
 import { isInPeriod } from './period'
 import { getConfiguredPeriod } from './period-config'
@@ -13,12 +13,13 @@ import { calcBalance } from './balance'
 import { calcBucketBudgets, calcBucketProgress } from './allocation'
 import { calcSavingsState } from './savings'
 import { calcGoalProgress } from './goals'
+import { calcDebtSummary } from './debts'
 import { isPeriodLocked } from './period-lock'
 import { shouldOfferRecurring } from './recurring'
 
 /** Tipe yang tampil di ledger utama (tabungan punya ledger sendiri) */
 const MAIN_LEDGER_TYPES = new Set<Transaction['type']>([
-  'income', 'expense', 'iuran', 'savings_deposit',
+  'income', 'expense', 'iuran', 'savings_deposit', 'debt_in', 'debt_out',
 ])
 
 export interface FinanceSnapshot {
@@ -26,6 +27,7 @@ export interface FinanceSnapshot {
   balance: BalanceState
   buckets: BucketProgress[]
   savings: SavingsState
+  debts: DebtSummary
   /** Allocation yang belum dialokasikan ke goal mana pun */
   unallocated: number
   /** Transaksi periode ini di ledger utama (urut terbaru dulu) */
@@ -43,6 +45,7 @@ export interface ComputeInput {
   buckets: Bucket[]
   sweeps: MonthSweep[]
   goals: Goal[]
+  debts?: Debt[]
   recurringIncomes?: RecurringIncome[]
   today: string         // YYYY-MM-DD
   periodStartDay: number
@@ -54,7 +57,9 @@ function byNewest(a: Transaction, b: Transaction): number {
 }
 
 function isMainLedger(t: Transaction): boolean {
-  return !t.deleted && MAIN_LEDGER_TYPES.has(t.type)
+  if (t.deleted || !MAIN_LEDGER_TYPES.has(t.type)) return false
+  if ((t.type === 'debt_in' || t.type === 'debt_out') && t.savingsSource) return false
+  return true
 }
 
 /** Keep only five candidates instead of sorting the entire history on every write. */
@@ -74,7 +79,7 @@ function newestFive(transactions: Transaction[]): Transaction[] {
 export function computeSnapshot(input: ComputeInput): FinanceSnapshot {
   const {
     transactions, buckets, sweeps, goals,
-    recurringIncomes = [], today, periodStartDay,
+    debts = [], recurringIncomes = [], today, periodStartDay,
   } = input
 
   const period = getConfiguredPeriod(today, periodStartDay, input.periodChanges)
@@ -89,6 +94,7 @@ export function computeSnapshot(input: ComputeInput): FinanceSnapshot {
 
   const balances = calcSavingsState(sweeps, transactions)
   const goalProjection = calcGoalProgress(goals, balances.allocationBalance)
+  const debtSummary = calcDebtSummary(debts, today)
 
   const recentTxs = newestFive(transactions)
 
@@ -101,6 +107,7 @@ export function computeSnapshot(input: ComputeInput): FinanceSnapshot {
     balance,
     buckets: bucketProgress,
     savings: { ...balances, goals: goalProjection.goals },
+    debts: debtSummary,
     unallocated: goalProjection.unallocated,
     periodTxs,
     recentTxs,

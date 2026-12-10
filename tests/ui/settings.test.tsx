@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import 'fake-indexeddb/auto'
 import { IDBFactory } from 'fake-indexeddb'
+import { APP_VERSION } from '@/app/version'
 import { openDatabase, resetDbSingleton } from '@/core/db/migrations'
 import { STORES, type StoreName } from '@/core/db/schema'
 import { bucketRepo, categoryRepo, DEFAULT_BUCKETS, DEFAULT_CATEGORIES, profileRepo, recurringRepo, transactionRepo } from '@/core/db/repositories'
@@ -79,7 +80,7 @@ describe('settings screen', () => {
     expect(fetcher.mock.calls[0]![1]?.body).toBeUndefined()
   })
 
-  it('shows the profile, groups, current values, and disabled future rows', () => {
+  it('shows the profile, unified Bucket & Alokasi row, current values, and disabled future rows', () => {
     render(<SettingsScreen />)
     expect(screen.getByRole('heading', { level: 1, name: 'Atur' })).toBeVisible()
     expect(screen.getByText('Semua preferensi Monee kamu')).toBeVisible()
@@ -87,8 +88,10 @@ describe('settings screen', () => {
     expect(row(/^Maskot & Tema/)).toHaveTextContent('Mochi')
     expect(row(/^Format Rupiah/)).toHaveTextContent('Rp20.000')
     expect(row(/^Ganti PIN/)).toHaveTextContent('6 digit')
-    expect(row(/^Alokasi Bucket/)).toBeEnabled()
-    expect(row(/^Alokasi Bucket/)).toHaveTextContent('5 bucket')
+    expect(row(/^Bucket & Alokasi/)).toBeEnabled()
+    expect(row(/^Bucket & Alokasi/)).toHaveTextContent('5 bucket')
+    expect(screen.queryByRole('button', { name: /^Alokasi Bucket/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Kelola Bucket/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Kelola Kategori/ })).not.toBeInTheDocument()
     expect(row(/^Pemasukan Rutin/)).toBeEnabled()
     for (const label of [
@@ -97,7 +100,7 @@ describe('settings screen', () => {
     expect(row(/^Layanan suara/)).toBeEnabled()
     expect(row(/^Export Backup/)).toBeEnabled()
     expect(row(/^Import Backup/)).toBeEnabled()
-    expect(screen.getByText('Monee v0.1.0 \u00b7 Data akun tersinkron antarperangkat')).toBeVisible()
+    expect(screen.getByText(`Monee v${APP_VERSION} · Data akun tersinkron antarperangkat`)).toBeVisible()
   })
 
   it('keeps app and storage controls inside Atur instead of above every screen', () => {
@@ -111,20 +114,90 @@ describe('settings screen', () => {
     expect(screen.getByRole('region', { name: 'Pengaturan Monee' })).toContainElement(panel)
   })
 
-  it('edits bucket names and sets the start day from accessible settings', async () => {
+  it('edits bucket name, percentage, and overbudget permission in one unified Bucket & Alokasi sheet and sets start day', async () => {
     const user = userEvent.setup()
+    const db = await openDatabase()
     render(<SettingsScreen />)
-    await user.click(row(/^Kelola Bucket/))
-    const manager = await screen.findByRole('dialog', { name: 'Kelola Bucket' })
-    const name = within(manager).getByLabelText('Nama bucket 1')
-    await user.clear(name); await user.type(name, 'Rumah')
-    await user.click(within(manager).getByRole('button', { name: 'Simpan bucket' }))
-    await waitFor(() => expect(useMoneeStore.getState().buckets.find(item => item.id === 'bucket-needs')?.name).toBe('Rumah'))
+    await user.click(row(/^Bucket & Alokasi/))
+    const manager = await screen.findByRole('dialog', { name: 'Bucket & Alokasi' })
+
+    expect(within(manager).getByText('Total alokasi')).toBeVisible()
+    expect(within(manager).getByRole('status')).toHaveTextContent('100%')
+
+    // Live 100% validation
+    const needsPct = within(manager).getByLabelText('Alokasi Kebutuhan Pokok (%)')
+    await user.clear(needsPct)
+    await user.type(needsPct, '35')
+    expect(within(manager).getByRole('status')).toHaveTextContent('95%')
+    expect(within(manager).getByRole('button', { name: 'Simpan perubahan' })).toBeDisabled()
+
+    const funPct = within(manager).getByLabelText('Alokasi Fun (%)')
+    await user.clear(funPct)
+    await user.type(funPct, '10')
+    expect(within(manager).getByRole('status')).toHaveTextContent('100%')
+    expect(within(manager).getByRole('button', { name: 'Simpan perubahan' })).toBeEnabled()
+
+    // Expand card 1 to rename & toggle overbudget
+    await user.click(within(manager).getByRole('button', { name: 'Atur Kebutuhan Pokok' }))
+    const nameInput = within(manager).getByLabelText('Nama bucket')
+    await user.clear(nameInput)
+    await user.type(nameInput, 'Rumah')
+    const overbudget = within(manager).getByRole('switch', { name: /Boleh melewati jatah/ })
+    expect(overbudget).toHaveAttribute('aria-checked', 'false')
+    await user.click(overbudget)
+
+    await user.click(within(manager).getByRole('button', { name: 'Simpan perubahan' }))
+    expect(await screen.findByText('Bucket & alokasi diperbarui.')).toBeVisible()
+
+    const stored = (await bucketRepo.getAll(db)).sort((a, b) => a.sortOrder - b.sortOrder)
+    expect(stored.find(item => item.id === 'bucket-needs')).toMatchObject({
+      name: 'Rumah', allocPercent: 35, allowOverbudget: true,
+    })
+    expect(stored.find(item => item.id === 'bucket-fun')).toMatchObject({ allocPercent: 10 })
+
     await user.click(row(/^Awal Periode/))
     const period = await screen.findByRole('dialog', { name: 'Awal Periode' })
     await user.selectOptions(within(period).getByLabelText('Tanggal awal periode'), '25')
     await user.click(within(period).getByRole('button', { name: 'Simpan awal periode' }))
     await waitFor(() => expect(useMoneeStore.getState().profile?.periodStartDay).toBe(25))
+  })
+
+  it('resets percentages to preset and keeps sheet open on a stale conflict without overwriting newer data', async () => {
+    const user = userEvent.setup()
+    const db = await openDatabase()
+    render(<SettingsScreen />)
+    await user.click(row(/^Bucket & Alokasi/))
+    const dialog = await screen.findByRole('dialog', { name: 'Bucket & Alokasi' })
+
+    const needsPct = within(dialog).getByLabelText('Alokasi Kebutuhan Pokok (%)')
+    await user.clear(needsPct)
+    await user.type(needsPct, '35')
+    const funPct = within(dialog).getByLabelText('Alokasi Fun (%)')
+    await user.clear(funPct)
+    await user.type(funPct, '10')
+
+    // Test preset reset restores 40%
+    await user.click(within(dialog).getByRole('button', { name: /Reset preset/ }))
+    expect(within(dialog).getByLabelText('Alokasi Kebutuhan Pokok (%)')).toHaveValue(40)
+
+    // Edit again and simulate conflict from another tab
+    await user.clear(needsPct)
+    await user.type(needsPct, '35')
+    await user.clear(funPct)
+    await user.type(funPct, '10')
+
+    const newer = DEFAULT_BUCKETS.map(bucket => bucket.id === 'bucket-needs'
+      ? { ...bucket, allocPercent: 30, allowOverbudget: true }
+      : bucket.id === 'bucket-fun' ? { ...bucket, allocPercent: 15 } : bucket)
+    await bucketRepo.saveAll(db, newer)
+
+    await user.click(within(dialog).getByRole('button', { name: 'Simpan perubahan' }))
+    expect(await screen.findByText(/Bucket berubah di tab lain/)).toBeVisible()
+    expect(within(dialog).getByRole('button', { name: 'Simpan perubahan' })).toBeEnabled()
+    const stored = (await bucketRepo.getAll(db)).sort((a, b) => a.sortOrder - b.sortOrder)
+    expect(stored.map(({ id, allocPercent, allowOverbudget }) => ({ id, allocPercent, allowOverbudget })))
+      .toEqual([...newer].sort((a, b) => a.sortOrder - b.sortOrder)
+        .map(({ id, allocPercent, allowOverbudget }) => ({ id, allocPercent, allowOverbudget })))
   })
 
   it('warns before export and requires explicit overwrite confirmation before import', async () => {
@@ -154,7 +227,7 @@ describe('settings screen', () => {
     await db.put(STORES.settings, { key: 'private', value: 'keep before confirmation' })
     render(<SettingsScreen />)
     await user.click(row(/^Hapus Semua Data/))
-    let dialog = await screen.findByRole('dialog', { name: 'Hapus Semua Data' })
+    const dialog = await screen.findByRole('dialog', { name: 'Hapus Semua Data' })
     expect(within(dialog).getByRole('button', { name: 'Hapus semua data' })).toBeDisabled()
     await user.type(within(dialog).getByLabelText('PIN untuk konfirmasi hapus'), '000000')
     await user.click(within(dialog).getByRole('checkbox', { name: /Saya paham data/ }))
@@ -165,7 +238,7 @@ describe('settings screen', () => {
     await user.type(within(dialog).getByLabelText('PIN untuk konfirmasi hapus'), '123456')
     await user.click(within(dialog).getByRole('button', { name: 'Hapus semua data' }))
     await waitFor(() => expect(useMoneeStore.getState().profile).toBeNull())
-    expect(useMoneeStore.getState()).toMatchObject({ isLoaded: true, isLocked: false, buckets: [], categories: [], transactions: [] })
+    expect(useMoneeStore.getState()).toMatchObject({ isLoaded: true, isLocked: false, buckets: [], categories: [], transactions: [], debts: [] })
     expect(await Promise.all(Object.values(STORES).map(name => db.getAll(name as StoreName))))
       .toEqual(Object.values(STORES).map(() => []))
   })
@@ -296,97 +369,6 @@ describe('settings screen', () => {
 
     await waitFor(() => expect(row(/^Format Rupiah/)).toHaveTextContent('Rp 20.000'))
     expect((await profileRepo.get(await openDatabase()))?.currency?.format).toBe('Rp #.###')
-  })
-
-  it('opens the allocation editor with the preset, reveals permissions, and validates the total live', async () => {
-    const user = userEvent.setup()
-    render(<SettingsScreen />)
-    await user.click(row(/^Alokasi Bucket/))
-    const dialog = await screen.findByRole('dialog', { name: 'Alokasi Bucket' })
-
-    expect(within(dialog).getByText('Total alokasi')).toBeVisible()
-    expect(within(dialog).getByText('100%')).toBeVisible()
-    expect(within(dialog).getByText('40%')).toBeVisible()
-    expect(within(dialog).queryAllByRole('switch')).toHaveLength(0)
-
-    await user.click(within(dialog).getByRole('button', { name: 'Custom sendiri' }))
-    expect(within(dialog).getByLabelText('Persentase Kebutuhan Pokok')).toHaveValue(40)
-    expect(within(dialog).getByRole('switch', { name: 'Boleh lewat batas Tabungan' }))
-      .toHaveAttribute('aria-checked', 'true')
-    expect(within(dialog).getAllByRole('switch')).toHaveLength(5)
-
-    await user.clear(within(dialog).getByLabelText('Persentase Kebutuhan Pokok'))
-    await user.type(within(dialog).getByLabelText('Persentase Kebutuhan Pokok'), '35')
-    expect(within(dialog).getByText('95%')).toBeVisible()
-    expect(within(dialog).getByRole('alert')).toHaveTextContent('Total alokasi harus 100%')
-    expect(within(dialog).getByRole('button', { name: 'Simpan alokasi' })).toBeDisabled()
-
-    await user.click(within(dialog).getByRole('button', { name: 'Pakai preset' }))
-    expect(within(dialog).getByText('100%')).toBeVisible()
-    expect(within(dialog).queryByLabelText('Persentase Kebutuhan Pokok')).not.toBeInTheDocument()
-    expect(within(dialog).getByRole('button', { name: 'Simpan alokasi' })).toBeEnabled()
-  })
-
-  it('persists custom percentages and overbudget permissions with one save', async () => {
-    const user = userEvent.setup()
-    const db = await openDatabase()
-    render(<SettingsScreen />)
-    await user.click(row(/^Alokasi Bucket/))
-    const dialog = await screen.findByRole('dialog', { name: 'Alokasi Bucket' })
-    const name = within(dialog).getByLabelText('Nama bucket 1')
-    await user.clear(name)
-    await user.type(name, 'Rumah')
-    await user.click(within(dialog).getByRole('button', { name: 'Custom sendiri' }))
-
-    const needs = within(dialog).getByLabelText('Persentase Kebutuhan Pokok')
-    await user.clear(needs)
-    await user.type(needs, '35')
-    const fun = within(dialog).getByLabelText('Persentase Fun')
-    await user.clear(fun)
-    await user.type(fun, '10')
-    const needsPermission = within(dialog).getByRole('switch', { name: 'Boleh lewat batas Kebutuhan Pokok' })
-    expect(needsPermission).toHaveAttribute('aria-checked', 'false')
-    await user.click(needsPermission)
-    await user.click(within(dialog).getByRole('button', { name: 'Simpan alokasi' }))
-
-    expect(await screen.findByText('Alokasi bucket diperbarui.')).toBeVisible()
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    const stored = (await bucketRepo.getAll(db)).sort((a, b) => a.sortOrder - b.sortOrder)
-    expect(stored.find(bucket => bucket.id === 'bucket-needs'))
-      .toMatchObject({ name: 'Rumah', allocPercent: 35, allowOverbudget: true })
-    expect(stored.find(bucket => bucket.id === 'bucket-fun')).toMatchObject({ allocPercent: 10 })
-    expect(useMoneeStore.getState().buckets.find(bucket => bucket.id === 'bucket-needs'))
-      .toMatchObject({ allocPercent: 35, allowOverbudget: true })
-    expect(useMoneeStore.getState().snapshot?.buckets
-      .find(progress => progress.bucket.id === 'bucket-needs')?.bucket.allowOverbudget).toBe(true)
-  })
-
-  it('keeps the allocation sheet open on a stale conflict without overwriting the newer data', async () => {
-    const user = userEvent.setup()
-    const db = await openDatabase()
-    render(<SettingsScreen />)
-    await user.click(row(/^Alokasi Bucket/))
-    const dialog = await screen.findByRole('dialog', { name: 'Alokasi Bucket' })
-    await user.click(within(dialog).getByRole('button', { name: 'Custom sendiri' }))
-    const needs = within(dialog).getByLabelText('Persentase Kebutuhan Pokok')
-    await user.clear(needs)
-    await user.type(needs, '35')
-    const fun = within(dialog).getByLabelText('Persentase Fun')
-    await user.clear(fun)
-    await user.type(fun, '10')
-
-    const newer = DEFAULT_BUCKETS.map(bucket => bucket.id === 'bucket-needs'
-      ? { ...bucket, allocPercent: 30, allowOverbudget: true }
-      : bucket.id === 'bucket-fun' ? { ...bucket, allocPercent: 15 } : bucket)
-    await bucketRepo.saveAll(db, newer)
-
-    await user.click(within(dialog).getByRole('button', { name: 'Simpan alokasi' }))
-    expect(await screen.findByText(/Bucket berubah di tab lain/)).toBeVisible()
-    expect(within(dialog).getByRole('button', { name: 'Simpan alokasi' })).toBeEnabled()
-    const stored = (await bucketRepo.getAll(db)).sort((a, b) => a.sortOrder - b.sortOrder)
-    expect(stored.map(({ id, allocPercent, allowOverbudget }) => ({ id, allocPercent, allowOverbudget })))
-      .toEqual([...newer].sort((a, b) => a.sortOrder - b.sortOrder)
-        .map(({ id, allocPercent, allowOverbudget }) => ({ id, allocPercent, allowOverbudget })))
   })
 
   it('changes the PIN, resets the lockout, and confirms with a toast', async () => {

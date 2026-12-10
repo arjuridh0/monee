@@ -25,15 +25,34 @@ export function MascotCanvas({
   const [reaction, setReaction] = useState<MascotState | null>(null)
   const latest = useRef({ mascotId, state, size, display: (reaction ?? state) as MascotState })
   latest.current = { mascotId, state, size, display: reaction ?? state }
+  const pauseState = useRef({ offscreen: false, occluded: false })
   const [unavailable, setUnavailable] = useState(false)
 
   useEffect(() => {
     let disposed = false
     const preference = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const syncPaused = () => {
+      const canvas = canvasRef.current
+      const dialogOpen = document.documentElement.dataset.dialogOpen === 'true'
+      pauseState.current.occluded = dialogOpen && Boolean(canvas && !canvas.closest('dialog[open]'))
+      engineRef.current?.setPaused(pauseState.current.offscreen || pauseState.current.occluded)
+    }
     const updateMotion = () => {
       if (engineRef.current) engineRef.current.reduced = preference.matches
     }
     preference.addEventListener('change', updateMotion)
+    window.addEventListener('monee:dialog-count', syncPaused)
+
+    let observer: IntersectionObserver | undefined
+    if (typeof IntersectionObserver !== 'undefined' && canvasRef.current) {
+      observer = new IntersectionObserver(entries => {
+        const entry = entries[0]
+        if (!entry) return
+        pauseState.current.offscreen = !entry.isIntersecting
+        syncPaused()
+      }, { threshold: 0.01 })
+      observer.observe(canvasRef.current)
+    }
 
     void import('@mascots/core/mascot_canvas.js').then(({ MascotCanvas: Engine, STATES }) => {
       const canvas = canvasRef.current
@@ -48,13 +67,16 @@ export function MascotCanvas({
         state: STATES.includes(current.display) ? current.display : 'idle',
       })
       updateMotion()
+      syncPaused()
     }).catch(() => {
       if (!disposed) setUnavailable(true)
     })
 
     return () => {
       disposed = true
+      observer?.disconnect()
       preference.removeEventListener('change', updateMotion)
+      window.removeEventListener('monee:dialog-count', syncPaused)
       engineRef.current?.destroy()
       engineRef.current = null
     }

@@ -3,7 +3,7 @@ import type { StoreName } from '@/core/db/schema'
 import { openDatabase } from '@/core/db/migrations'
 import { notifyDataChanged } from '@/core/db/changes'
 
-const COLLECTIONS = ['profile', 'buckets', 'categories', 'transactions', 'recurringIncomes', 'goals', 'monthSweeps'] as const
+const COLLECTIONS = ['profile', 'buckets', 'categories', 'transactions', 'recurringIncomes', 'goals', 'debts', 'monthSweeps'] as const
 export type Collection = typeof COLLECTIONS[number]
 type RecordValue = Record<string, unknown> & { id: string }
 interface BaselineEntry { revision: number; record: RecordValue | null; deleted: boolean }

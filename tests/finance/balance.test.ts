@@ -26,6 +26,8 @@ describe('balance (v2)', () => {
       totalIuran: 0,
       totalExpense: 0,
       totalSavingsDeposit: 0,
+      totalDebtIn: 0,
+      totalDebtOut: 0,
       allocatable: 0,
       balance: 0,
     })

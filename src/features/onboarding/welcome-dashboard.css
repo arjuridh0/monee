@@ -72,6 +72,40 @@
 .dashboard-savings-pocket small { font-size: 11px; color: var(--text-accessible); }
 .rb-flip--back .dashboard-savings-pockets { margin-top: 12px; }
 .dashboard-savings-pocket strong { overflow-wrap: anywhere; font-size: 14px; }
+.dashboard-debts-card {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--border-soft);
+  border-radius: 20px;
+  background: var(--surface);
+  color: var(--text-primary);
+  text-align: left;
+  transition: transform var(--dur-fast) var(--ease-out), border-color var(--dur-fast);
+}
+.dashboard-debts-card:hover { border-color: var(--accent); transform: translateY(-1px); }
+.dashboard-debts-card:active { transform: scale(0.99); }
+.dashboard-debts-icon {
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+.dashboard-debts-copy {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+.dashboard-debts-copy strong { font-size: 14px; font-weight: 700; line-height: 1.25; }
+.dashboard-debts-copy small { font-size: 12px; color: var(--text-secondary); overflow-wrap: anywhere; }
+.dashboard-debts-chevron { flex: 0 0 auto; color: var(--text-secondary); }
 .dashboard-savings-section { display: grid; gap: 12px; padding: 18px; background: var(--surface); border-radius: var(--r-card); box-shadow: var(--shadow-card); }
 .dashboard-savings-section h2 { font: 800 15px/1.25 var(--font-display); }
 .dashboard-savings-section > p { font-size: 12px; opacity: .86; }
@@ -100,4 +134,8 @@
     .dashboard-bucket:not(.dashboard-bucket--savings):nth-child(-n+2) { border-top: 0; }
     .dashboard-bucket--savings { grid-column: 1 / -1; }
   }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-debts-card:hover,
+  .dashboard-debts-card:active { transform: none; }
 }

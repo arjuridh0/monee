@@ -1,5 +1,5 @@
 /**
- * Migrasi v1 -> v2 -- dok 08 §2, D46-D49
+ * Migrasi v1 -> v3 -- dok 08 §2, D46-D49 + store debts v3
  * Data lama: isSweep, emergency_expense, savedAmount/status, amountSisa/amountAllocation.
  */
 import { describe, it, expect, beforeEach } from 'vitest'
@@ -7,7 +7,7 @@ import 'fake-indexeddb/auto'
 import { IDBFactory } from 'fake-indexeddb'
 import { openDB, type DBSchema } from 'idb'
 import { openDatabase, resetDbSingleton } from '@/core/db/migrations'
-import { DB_NAME, STORES } from '@/core/db/schema'
+import { DB_NAME, DB_VERSION, STORES } from '@/core/db/schema'
 import type { Transaction, Goal, MonthSweep, Bucket } from '@/core/finance/types'
 
 type Legacy = Record<string, unknown>
@@ -78,19 +78,20 @@ async function seedV1(): Promise<void> {
   db.close()
 }
 
-describe('migrasi v1 -> v2', () => {
+describe('migrasi v1 -> v3', () => {
   beforeEach(() => {
     // @ts-expect-error -- override global indexedDB dengan instance baru
     globalThis.indexedDB = new IDBFactory()
     resetDbSingleton()
   })
 
-  it('membuat store lockout dan index baru tanpa menghapus transaksi', async () => {
+  it('membuat store lockout, debts, dan index baru tanpa menghapus transaksi', async () => {
     await seedV1()
     const db = await openDatabase()
 
-    expect(db.version).toBe(2)
+    expect(db.version).toBe(DB_VERSION)
     expect(db.objectStoreNames.contains(STORES.lockout)).toBe(true)
+    expect(db.objectStoreNames.contains(STORES.debts)).toBe(true)
     expect(db.transaction(STORES.transactions).store.indexNames.contains('by-savings-source')).toBe(true)
     expect(db.transaction(STORES.goals).store.indexNames.contains('by-status')).toBe(false)
 

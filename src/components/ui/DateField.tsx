@@ -53,20 +53,29 @@ export function DateField({ label, value, onChange, min, max, disabled = false, 
 
   useEffect(() => {
     if (!open) return
-    function reveal() {
+    let activeEffect = true
+    function clampToDialog() {
       const calendar = panel.current
       if (!calendar) return
       const dialog = calendar.closest('dialog')
       const body = calendar.querySelector<HTMLElement>('.date-calendar-grid,.date-calendar-chooser')
       if (dialog && body) {
-        const top = (dialog.querySelector('.ui-dialog-header')?.getBoundingClientRect().bottom ?? dialog.getBoundingClientRect().top) + 8
-        const bottom = (dialog.querySelector('.ui-dialog-footer')?.getBoundingClientRect().top ?? dialog.getBoundingClientRect().bottom) - 8
-        const chrome = calendar.getBoundingClientRect().height - body.getBoundingClientRect().height
-        // Measure the real sticky actions, including wrapped headings on small phones.
-        body.style.maxHeight = `${Math.max(44, Math.min(304, bottom - top - chrome))}px`
-        const rect = calendar.getBoundingClientRect()
-        dialog.scrollTop += Math.min(0, rect.top - top) || Math.min(Math.max(0, rect.bottom - bottom), Math.max(0, rect.top - top))
+        for (let pass = 0; pass < 2; pass++) {
+          const top = (dialog.querySelector('.ui-dialog-header')?.getBoundingClientRect().bottom ?? dialog.getBoundingClientRect().top) + 8
+          const bottom = (dialog.querySelector('.ui-dialog-footer')?.getBoundingClientRect().top ?? dialog.getBoundingClientRect().bottom) - 8
+          const chrome = calendar.getBoundingClientRect().height - body.getBoundingClientRect().height
+          // Measure the real sticky actions, including wrapped headings or scrollbar shifts on small phones.
+          const nextMax = `${Math.floor(Math.max(44, Math.min(304, bottom - top - chrome)))}px`
+          if (body.style.maxHeight !== nextMax) body.style.maxHeight = nextMax
+          const rect = calendar.getBoundingClientRect()
+          dialog.scrollTop += Math.min(0, rect.top - top) || Math.min(Math.max(0, rect.bottom - bottom), Math.max(0, rect.top - top))
+        }
       } else calendar.scrollIntoView?.({ block: 'nearest' })
+    }
+    function reveal() {
+      clampToDialog()
+      const calendar = panel.current
+      if (!calendar) return
       if (!choosing) {
         const active = calendar.querySelector<HTMLButtonElement>(`[data-date="${focused}"]`)
         active?.focus({ preventScroll: true })
@@ -79,8 +88,22 @@ export function DateField({ label, value, onChange, min, max, disabled = false, 
       }
     }
     reveal()
-    window.addEventListener('resize', reveal)
-    return () => window.removeEventListener('resize', reveal)
+    window.addEventListener('resize', clampToDialog)
+    let observer: ResizeObserver | undefined
+    if (typeof ResizeObserver !== 'undefined' && panel.current) {
+      observer = new ResizeObserver(() => {
+        if (activeEffect) clampToDialog()
+      })
+      observer.observe(panel.current)
+    }
+    void document.fonts?.ready.then(() => {
+      if (activeEffect) clampToDialog()
+    })
+    return () => {
+      activeEffect = false
+      window.removeEventListener('resize', clampToDialog)
+      observer?.disconnect()
+    }
   }, [open, focused, choosing])
 
   function close() { setExpanded(false); trigger.current?.focus({ preventScroll: true }) }

@@ -2,6 +2,8 @@ import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { ArrowLeft, X } from 'lucide-react'
 import './ui.css'
 
+let openDialogCount = 0
+
 export interface DialogProps {
   open: boolean
   onClose: () => void
@@ -18,10 +20,22 @@ export function Dialog({ open, onClose, title, children, footer, sheet = false, 
     if (!open) return
     const dialog = ref.current
     dialog?.showModal()
+    openDialogCount += 1
+    if (openDialogCount === 1) {
+      document.documentElement.dataset.dialogOpen = 'true'
+    }
+    window.dispatchEvent(new CustomEvent('monee:dialog-count', { detail: openDialogCount }))
     const initialFocus = dialog?.querySelector<HTMLElement>('[data-autofocus="true"], [autofocus]')
       ?? dialog?.querySelector<HTMLElement>('input:not(:disabled), select:not(:disabled), textarea:not(:disabled), button:not(:disabled)')
     initialFocus?.focus({ preventScroll: true })
-    return () => dialog?.close()
+    return () => {
+      dialog?.close()
+      openDialogCount = Math.max(0, openDialogCount - 1)
+      if (openDialogCount === 0) {
+        delete document.documentElement.dataset.dialogOpen
+      }
+      window.dispatchEvent(new CustomEvent('monee:dialog-count', { detail: openDialogCount }))
+    }
   }, [open])
 
   return <dialog ref={ref} aria-labelledby={titleId} className={`ui-dialog${sheet ? ' ui-dialog--sheet' : ''}${presentation === 'immersive' ? ' ui-dialog--immersive' : ''}`}

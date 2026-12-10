@@ -109,5 +109,5 @@ html {
 }
 
 /* A modal is a focused task; keep root navigation out of view and the accessibility tree. */
-.app-shell:has(dialog[open]) > .bottom-nav,
-.app-shell:has(dialog[open]) > .sidebar { visibility:hidden; pointer-events:none; }
+html[data-dialog-open="true"] .app-shell > .bottom-nav,
+html[data-dialog-open="true"] .app-shell > .sidebar { visibility:hidden; pointer-events:none; }

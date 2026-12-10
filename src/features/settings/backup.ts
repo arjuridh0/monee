@@ -1,6 +1,6 @@
 import type { MoneeDB } from '@/core/db/migrations'
 import { STORES, type StoreName } from '@/core/db/schema'
-import type { Bucket, Category, Goal, MonthSweep, Profile, RecurringIncome, Transaction } from '@/core/finance/types'
+import type { Bucket, Category, Debt, Goal, MonthSweep, Profile, RecurringIncome, Transaction } from '@/core/finance/types'
 import { isValidDateStr, isValidPeriodKey } from '@/core/finance/period'
 import { calcSavingsState } from '@/core/finance/savings'
 import { hasSafeFinanceTotals } from '@/core/finance/safe-totals'
@@ -12,6 +12,7 @@ const VERSION = 1
 const ITERATIONS = 250_000
 const MAX_BACKUP_BYTES = 20 * 1024 * 1024
 const STORE_NAMES = Object.values(STORES) as StoreName[]
+const REQUIRED_LEGACY_STORES = STORE_NAMES.filter(name => name !== STORES.debts)
 
 type BackupStores = Record<StoreName, Record<string, unknown>[]>
 type PlainBackup = { format: string; version: number; encrypted: false; exportedAt: string; stores: BackupStores }
@@ -35,10 +36,25 @@ const isNatural = (value: unknown): value is number => Number.isSafeInteger(valu
 const isAmount = (value: unknown): value is number => Number.isSafeInteger(value) && Number(value) > 0
 const isHex = (value: unknown, length: number) => typeof value === 'string' && new RegExp(`^[a-f0-9]{${length}}$`, 'i').test(value)
 
+function normalizeStores(raw: unknown): BackupStores {
+  if (!isObject(raw)) throw invalid('Isi backup tidak lengkap.')
+  const keys = Object.keys(raw)
+  const allowed = new Set<string>(STORE_NAMES)
+  if (keys.some(key => !allowed.has(key)) || !REQUIRED_LEGACY_STORES.every(name => Array.isArray(raw[name]))) {
+    throw invalid('Isi backup tidak lengkap.')
+  }
+  if (raw.debts !== undefined && !Array.isArray(raw.debts)) {
+    throw invalid('Data hutang/piutang pada backup tidak valid.')
+  }
+  const normalized = {
+    ...raw,
+    debts: Array.isArray(raw.debts) ? raw.debts : [],
+  } as BackupStores
+  return normalized
+}
+
 function assertRecords(stores: unknown): asserts stores is BackupStores {
-  if (!isObject(stores) || Object.keys(stores).length !== STORE_NAMES.length
-    || !STORE_NAMES.every(name => Array.isArray(stores[name]))) throw invalid('Isi backup tidak lengkap.')
-  const rows = stores as unknown as BackupStores
+  const rows = normalizeStores(stores)
   for (const storeName of STORE_NAMES) {
     const keys = new Set<string>()
     for (const record of rows[storeName]) {
@@ -54,6 +70,7 @@ function assertRecords(stores: unknown): asserts stores is BackupStores {
   const transactions = rows.transactions as unknown as Transaction[]
   const recurring = rows.recurringIncomes as unknown as RecurringIncome[]
   const goals = rows.goals as unknown as Goal[]
+  const debts = rows.debts as unknown as Debt[]
   const sweeps = rows.monthSweeps as unknown as MonthSweep[]
   if (profiles.length !== 1 || profiles[0]!.id !== 'profile' || buckets.length < 2 || buckets.filter(item => item.isSavings === true).length !== 1) throw invalid('Profil atau susunan bucket tidak valid.')
   if (Math.abs(buckets.reduce((sum, item) => sum + (Number.isFinite(item?.allocPercent) ? item.allocPercent : 0), 0) - 100) > 1e-9) throw invalid('Total alokasi bucket harus 100%.')
@@ -87,13 +104,15 @@ function assertRecords(stores: unknown): asserts stores is BackupStores {
     || typeof b.color !== 'string' || !/^#[\da-f]{6}$/i.test(b.color) || !Number.isFinite(b.allocPercent) || b.allocPercent < 0 || b.allocPercent > 100
     || !isNatural(b.sortOrder) || typeof b.allowOverbudget !== 'boolean' || typeof b.isSavings !== 'boolean') throw invalid('Bucket pada backup tidak valid.')
   for (const t of transactions) {
-    if (!isText(t?.id) || !['income', 'expense', 'iuran', 'savings_deposit', 'savings_expense'].includes(t.type)
+    const isDebtTx = t?.type === 'debt_in' || t?.type === 'debt_out'
+    if (!isText(t?.id) || !['income', 'expense', 'iuran', 'savings_deposit', 'savings_expense', 'debt_in', 'debt_out'].includes(t.type)
       || !isAmount(t.amount) || !isValidDateStr(t.date) || !isNatural(t.createdAt) || !isNatural(t.updatedAt)
       || (t.note !== undefined && typeof t.note !== 'string')
       || (t.categoryId !== undefined && !isText(t.categoryId))
       || (t.bucketId !== undefined && !isText(t.bucketId))
       || (t.recurringId !== undefined && (!isText(t.recurringId) || t.type !== 'income'))
-      || (t.savingsSource !== undefined && t.type !== 'savings_expense')
+      || (t.debtId !== undefined && (!isText(t.debtId) || !isDebtTx))
+      || (t.savingsSource !== undefined && t.type !== 'savings_expense' && !isDebtTx)
       || (t.refundedAmount !== undefined && (!isNatural(t.refundedAmount) || t.refundedAmount > t.amount || (t.type !== 'expense' && t.refundedAmount !== 0)))
       || (t.deleted !== undefined && typeof t.deleted !== 'boolean')) throw invalid('Transaksi pada backup tidak valid.')
     if (t.type === 'income' && (!t.categoryId || categoryById.get(t.categoryId)?.type !== 'income' || t.bucketId !== undefined)) throw invalid('Kategori pemasukan tidak cocok.')
@@ -101,6 +120,7 @@ function assertRecords(stores: unknown): asserts stores is BackupStores {
     if (t.type === 'iuran' && (t.categoryId !== 'cat-iuran' || t.bucketId !== undefined || (t.refundedAmount ?? 0) !== 0)) throw invalid('Transaksi iuran tidak cocok.')
     if (t.type === 'savings_deposit' && (t.categoryId !== 'cat-tabungan' || !t.bucketId || bucketById.get(t.bucketId)?.isSavings !== true)) throw invalid('Kategori atau bucket setoran tidak cocok.')
     if (t.type === 'savings_expense' && (!['sisa', 'allocation'].includes(t.savingsSource ?? '') || t.categoryId !== undefined || t.bucketId !== undefined || !isText(t.note))) throw invalid('Pengeluaran tabungan tidak valid.')
+    if (isDebtTx && (t.categoryId !== undefined || t.bucketId !== undefined || (t.savingsSource !== undefined && !['sisa', 'allocation'].includes(t.savingsSource)))) throw invalid('Transaksi hutang/piutang tidak valid.')
   }
   for (const r of recurring) if (!isText(r?.id) || !isText(r.name) || !isAmount(r.amount)
     || !Number.isInteger(r.dayOfMonth) || r.dayOfMonth < 1 || r.dayOfMonth > 28
@@ -108,6 +128,27 @@ function assertRecords(stores: unknown): asserts stores is BackupStores {
   for (const g of goals) if (!isText(g?.id) || !isText(g.name) || !isAmount(g.targetAmount)
     || !isNatural(g.sortOrder) || !isNatural(g.createdAt) || (g.usedAt !== undefined && !isNatural(g.usedAt))
     || (g.icon !== undefined && !isText(g.icon))) throw invalid('Tujuan tabungan tidak valid.')
+  for (const d of debts) {
+    if (!isText(d?.id) || !['payable', 'receivable'].includes(d.direction) || !isText(d.personName)
+      || !isAmount(d.amount) || !isValidDateStr(d.date)
+      || (d.dueDate !== undefined && !isValidDateStr(d.dueDate))
+      || (d.whatsapp !== undefined && typeof d.whatsapp !== 'string')
+      || (d.note !== undefined && typeof d.note !== 'string')
+      || typeof d.affectBalance !== 'boolean'
+      || (d.source !== undefined && !['main', 'sisa', 'allocation'].includes(d.source))
+      || (d.transactionId !== undefined && !isText(d.transactionId))
+      || (d.deleted !== undefined && typeof d.deleted !== 'boolean')
+      || !isNatural(d.createdAt) || !isNatural(d.updatedAt)
+      || !Array.isArray(d.payments)) throw invalid('Data hutang/piutang pada backup tidak valid.')
+    for (const p of d.payments) {
+      if (!isObject(p) || !isText(p.id) || !isAmount(p.amount) || !isValidDateStr(p.date)
+        || (p.note !== undefined && typeof p.note !== 'string')
+        || typeof p.affectBalance !== 'boolean'
+        || (p.source !== undefined && !['main', 'sisa', 'allocation'].includes(p.source as string))
+        || (p.transactionId !== undefined && !isText(p.transactionId))
+        || !isNatural(p.createdAt)) throw invalid('Riwayat cicilan hutang/piutang pada backup tidak valid.')
+    }
+  }
   const sweepPeriods = new Set<string>()
   for (const s of sweeps) {
     if (!isText(s?.id) || !isValidPeriodKey(s.periodKey) || sweepPeriods.has(s.periodKey)
@@ -205,7 +246,7 @@ export async function importBackup(db: MoneeDB, contents: string, passphrase?: s
     }
   }
   assertRecords(stores)
-  const rows = stores as BackupStores
+  const rows = normalizeStores(stores)
   const tx = db.transaction(STORE_NAMES, 'readwrite')
   try {
     for (const name of STORE_NAMES) {

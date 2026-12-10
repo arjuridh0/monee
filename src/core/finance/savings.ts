@@ -1,7 +1,7 @@
 /**
  * Savings - dok 08 §4
- * Sisa = total sweep - pengeluaran source sisa
- * Allocation = total setoran - pengeluaran source allocation
+ * Sisa = total sweep - pengeluaran source sisa +/- arus hutang-piutang source sisa
+ * Allocation = total setoran - pengeluaran source allocation +/- arus hutang-piutang source allocation
  * ponytail: 1 fungsi pure
  */
 import type { MonthSweep, Transaction, SavingsBalances } from './types'
@@ -17,9 +17,12 @@ export function calcSavingsState(
     if (t.deleted) continue
     if (t.type === 'savings_deposit') {
       allocationBalance += t.amount
-    } else if (t.type === 'savings_expense') {
+    } else if (t.type === 'savings_expense' || (t.type === 'debt_out' && t.savingsSource)) {
       if (t.savingsSource === 'sisa') sisaBalance -= t.amount
       else if (t.savingsSource === 'allocation') allocationBalance -= t.amount
+    } else if (t.type === 'debt_in' && t.savingsSource) {
+      if (t.savingsSource === 'sisa') sisaBalance += t.amount
+      else if (t.savingsSource === 'allocation') allocationBalance += t.amount
     }
   }
 

@@ -1,5 +1,5 @@
 import type { MoneeDB } from '@/core/db/migrations'
-import { CATEGORY_ICONS, type CategoryIconName } from '@/core/finance/category-options'
+import { isValidIconValue } from '@/core/finance/category-options'
 import type { Bucket } from '@/core/finance/types'
 
 const canonical = (items: Bucket[]) => JSON.stringify([...items].sort((a, b) => a.id.localeCompare(b.id)))
@@ -23,7 +23,7 @@ export async function saveBucketConfiguration(db: MoneeDB, buckets: Bucket[], ex
       || buckets.some(item => current.some(old => old.id === item.id && old.isSavings !== item.isSavings))
       || Math.abs(buckets.reduce((sum, item) => sum + item.allocPercent, 0) - 100) > 1e-8
       || buckets.some(item => !item.id.trim() || !item.name.trim() || item.name.trim().length > 32
-        || !CATEGORY_ICONS.includes(item.icon as CategoryIconName) || !/^#[\da-f]{6}$/i.test(item.color)
+        || !isValidIconValue(item.icon) || !/^#[\da-f]{6}$/i.test(item.color)
         || !Number.isFinite(item.allocPercent) || item.allocPercent < 0 || item.allocPercent > 100
         || !Number.isSafeInteger(item.sortOrder) || item.sortOrder < 0
         || typeof item.allowOverbudget !== 'boolean' || typeof item.isSavings !== 'boolean')) {

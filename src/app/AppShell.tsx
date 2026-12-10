@@ -8,16 +8,13 @@ import { RootNav } from '@/components/navigation/RootNav'
 import { REDUCED_MOTION_QUERY, useMediaQuery } from '@/components/navigation/useMediaQuery'
 import { Button } from '@/components/ui/controls'
 import { InlineError, Skeleton } from '@/components/ui/feedback'
-import { OnboardingScreen } from '@/features/onboarding/OnboardingScreen'
-import { PinScreen } from '@/features/security/PinScreen'
 import { useAutoLock } from '@/features/security/useAutoLock'
 import { useSessionRefresh } from '@/features/security/useSessionRefresh'
 import { WelcomeDashboard } from '@/features/onboarding/WelcomeDashboard'
-import { QuickAddDialog } from '@/features/transactions/QuickAddDialog'
 import { HistoryScreen } from '@/features/history/HistoryScreen'
 import { SavingsScreen } from '@/features/savings/SavingsScreen'
-import { applyMascotTheme } from '@/theme/mascot-themes'
 import { SettingsScreen } from '@/features/settings/SettingsScreen'
+import { applyMascotTheme } from '@/theme/mascot-themes'
 import { useMoneeStore } from '@/store'
 import { ROUTES } from './routes'
 import { PwaUpdateBanner } from '@/pwa/PwaControls'
@@ -27,6 +24,9 @@ import { AccountGate } from '@/features/auth/AccountGate'
 import './shell.css'
 
 const DevPlayground = import.meta.env.DEV ? lazy(() => import('./DevPlayground')) : null
+const OnboardingScreen = lazy(() => import('@/features/onboarding/OnboardingScreen').then(m => ({ default: m.OnboardingScreen })))
+const PinScreen = lazy(() => import('@/features/security/PinScreen').then(m => ({ default: m.PinScreen })))
+const QuickAddDialog = lazy(() => import('@/features/transactions/QuickAddDialog').then(m => ({ default: m.QuickAddDialog })))
 
 const ROOT_TABS: readonly string[] = [ROUTES.home, ROUTES.history, ROUTES.savings, ROUTES.settings]
 
@@ -75,7 +75,9 @@ function RootLayout() {
     <div className="tab-content-stage">
       <TabPanel key={location.pathname} initial={mounted.current}>{outlet}</TabPanel>
     </div>
-    {quickAddOpen && <QuickAddDialog open initialVoice={voiceFirst} onClose={() => setQuickAddOpen(false)} />}
+    {quickAddOpen && <Suspense fallback={null}>
+      <QuickAddDialog open initialVoice={voiceFirst} onClose={() => setQuickAddOpen(false)} />
+    </Suspense>}
     <PwaInstallPrompt />
   </AppLayout>
 }
@@ -119,9 +121,9 @@ function SessionApp() {
     <Button onClick={() => setRetry(value => value + 1)}>Coba lagi</Button>
   </div> : <Skeleton label="Membuka Monee" />}</AppLayout>
   if (!profile) return location.pathname === ROUTES.onboarding
-    ? <AppLayout><OnboardingScreen /></AppLayout> : <Navigate to={ROUTES.onboarding} replace />
+    ? <AppLayout><Suspense fallback={<Skeleton label="Menyiapkan Monee" />}><OnboardingScreen /></Suspense></AppLayout> : <Navigate to={ROUTES.onboarding} replace />
   if (locked) return location.pathname === ROUTES.pin
-    ? <AppLayout><PinScreen onUnlock={() => navigate(destination.current, { replace: true })} /></AppLayout> : <Navigate to={ROUTES.pin} replace />
+    ? <AppLayout><Suspense fallback={<Skeleton label="Membuka layar PIN" />}><PinScreen onUnlock={() => navigate(destination.current, { replace: true })} /></Suspense></AppLayout> : <Navigate to={ROUTES.pin} replace />
 
   return <Routes>
     <Route element={<RootLayout />}>

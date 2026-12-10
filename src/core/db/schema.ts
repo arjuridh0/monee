@@ -1,22 +1,23 @@
 /**
- * DB Schema - IndexedDB v2 stores + indexes (dok 08 §2)
+ * DB Schema - IndexedDB v3 stores + indexes (dok 08 §2)
  * ponytail: hanya konstanta + type, tidak ada logic
  */
 
 export const DB_NAME    = 'monee-db'
-export const DB_VERSION = 2
+export const DB_VERSION = 3
 
 /** Nama semua object store */
 export const STORES = {
-  profile:         'profile',
-  categories:      'categories',
-  buckets:         'buckets',
-  transactions:    'transactions',
+  profile:          'profile',
+  categories:       'categories',
+  buckets:          'buckets',
+  transactions:     'transactions',
   recurringIncomes: 'recurringIncomes',
-  goals:           'goals',
-  monthSweeps:     'monthSweeps',
-  settings:        'settings',
-  lockout:         'lockout',
+  goals:            'goals',
+  debts:            'debts',
+  monthSweeps:      'monthSweeps',
+  settings:         'settings',
+  lockout:          'lockout',
 } as const
 
 export type StoreName = typeof STORES[keyof typeof STORES]
@@ -65,6 +66,14 @@ export const STORE_DEFS = [
     keyPath: 'id',
     indexes: [
       { name: 'by-order',  keyPath: 'sortOrder', unique: false },
+    ],
+  },
+  {
+    name: STORES.debts,
+    keyPath: 'id',
+    indexes: [
+      { name: 'by-direction', keyPath: 'direction', unique: false },
+      { name: 'by-date',      keyPath: 'date',      unique: false },
     ],
   },
   {

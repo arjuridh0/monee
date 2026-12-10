@@ -1,17 +1,25 @@
 import { useState } from 'react'
+import { ArrowUpCircle } from 'lucide-react'
+import { APP_VERSION } from '@/app/version'
 import { checkForUpdate, dismissUpdate, installApp, protectStorage, updateApp, usePwa } from './pwa-state'
 import { PwaInstallHelp } from './PwaInstallPrompt'
 import './pwa-controls.css'
 
-/** Global, non-blocking notice. Only rendered while a new version is waiting. */
+/** Global, non-blocking top floating notice. Only rendered while a new version is waiting. */
 export function PwaUpdateBanner() {
   const pwa = usePwa()
   if (!pwa.needRefresh) return null
   return <aside className="pwa-update" role="status" aria-label="Pembaruan aplikasi">
-    <p>Versi baru tersedia. Selesaikan isian sebelum memperbarui.</p>
+    <div className="pwa-update__header">
+      <span className="pwa-update__icon" aria-hidden="true"><ArrowUpCircle size={20} /></span>
+      <div className="pwa-update__copy">
+        <strong>Pembaruan Monee tersedia</strong>
+        <p>Versi baru siap dipasang (saat ini v{APP_VERSION}). Selesaikan isian sebelum memperbarui.</p>
+      </div>
+    </div>
     <div className="pwa-controls__actions">
-      <button type="button" onClick={() => { void updateApp() }} disabled={pwa.busy}>Perbarui sekarang</button>
-      <button type="button" onClick={dismissUpdate}>Nanti</button>
+      <button type="button" className="pwa-update__primary" onClick={() => { void updateApp() }} disabled={pwa.busy}>Perbarui sekarang</button>
+      <button type="button" className="pwa-update__dismiss" onClick={dismissUpdate}>Nanti</button>
     </div>
   </aside>
 }

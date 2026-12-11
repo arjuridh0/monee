@@ -26,10 +26,11 @@ export type TxType =
   | 'savings_expense'
   | 'debt_in'
   | 'debt_out'
+  | 'debt_transfer'
 
 export type SavingsSource = 'sisa' | 'allocation'
 export type DebtDirection = 'payable' | 'receivable'
-export type DebtSource = 'main' | SavingsSource
+export type DebtSource = 'debt_fund' | 'main' | SavingsSource
 export type MascotId = 'mochi' | 'luna' | 'bumi'
 
 // --- Profile --------------------------------------------------
@@ -43,6 +44,8 @@ export interface Profile {
   periodChanges?: { effectiveFrom: DateStr; startDay: number }[]
   /** ID bucket default untuk pengeluaran uncategorized */
   defaultBucketId: Id
+  /** Daftar ID bucket yang tidak boleh terganggu saat memakai Dana Utama untuk hutang/piutang */
+  debtProtectedBucketIds?: Id[]
   pinHash: string   // SHA-256(pin + salt) hex
   pinSalt: string   // hex random 16 bytes
   createdAt: Timestamp
@@ -85,8 +88,10 @@ export interface Transaction {
   categoryId?: Id
   /** Wajib expense; savings_deposit = bucket Tabungan otomatis */
   bucketId?: Id
-  /** Wajib savings_expense; opsional pada debt_in/debt_out jika memakai tabungan */
+  /** Wajib savings_expense; opsional pada debt_in/debt_out/debt_transfer jika memakai tabungan */
   savingsSource?: SavingsSource
+  /** true jika arus debt_in/debt_out masuk atau keluar dari Kas Hutang */
+  debtFund?: boolean
   /** Default 0. Hanya dipakai expense. */
   refundedAmount?: Rupiah
   /** Soft delete. Default false. */
@@ -138,6 +143,11 @@ export interface GoalProgress {
 }
 
 // --- Debt / Receivable (Hutang & Piutang) ---------------------
+export interface DebtFundingSplit {
+  source: DebtSource
+  amount: Rupiah
+}
+
 export interface DebtPayment {
   id: Id
   amount: Rupiah
@@ -145,7 +155,9 @@ export interface DebtPayment {
   note?: string
   affectBalance: boolean
   source?: DebtSource
+  splits?: DebtFundingSplit[]
   transactionId?: Id
+  transactionIds?: Id[]
   createdAt: Timestamp
 }
 
@@ -160,10 +172,12 @@ export interface Debt {
   date: DateStr
   dueDate?: DateStr
   note?: string
-  /** Apakah pencatatan awal mempengaruhi saldo utama/tabungan */
+  /** Apakah pencatatan awal mempengaruhi saldo utama/kas/tabungan */
   affectBalance: boolean
   source?: DebtSource
+  splits?: DebtFundingSplit[]
   transactionId?: Id
+  transactionIds?: Id[]
   payments: DebtPayment[]
   deleted?: boolean
   createdAt: Timestamp
@@ -181,12 +195,35 @@ export interface DebtProgress {
   isOverdue: boolean
 }
 
+export interface DebtCapacity {
+  /** Saldo Kas Hutang yang tersedia saat ini */
+  debtFundBalance: Rupiah
+  /** Maksimal aman dari Dana Utama tanpa melanggar bucket terlindungi */
+  maxFromMain: Rupiah
+  /** Saldo Tabungan Sisa */
+  maxFromSisa: Rupiah
+  /** Saldo Tabungan Allocation */
+  maxFromAllocation: Rupiah
+  /** Total gabungan maksimal aman untuk meminjamkan / membayar hutang */
+  totalSafeMax: Rupiah
+  /** Saldo Dana Utama penuh (sebelum pembatasan bucket terlindungi) */
+  mainBalance: Rupiah
+  /** ID bucket terlindungi yang sedang aktif */
+  protectedBucketIds: Id[]
+  /** Nama bucket terlindungi yang membatasi Dana Utama */
+  protectedBucketNames: string[]
+}
+
 export interface DebtSummary {
   totalPayable: Rupiah
   totalReceivable: Rupiah
   activePayableCount: number
   activeReceivableCount: number
   overdueCount: number
+  /** Saldo Kas Hutang (hasil pelunasan piutang / dana khusus hutang) */
+  kasBalance: Rupiah
+  /** Statistik batas aman dana yang bisa dipakai untuk meminjamkan / bayar hutang */
+  capacity: DebtCapacity
   items: DebtProgress[]
 }
 
@@ -242,20 +279,20 @@ export interface BalanceState {
   /** Pengeluaran termasuk iuran. */
   totalExpense: Rupiah
   totalSavingsDeposit: Rupiah
-  /** Uang masuk ke saldo utama dari hutang baru / terima bayaran piutang */
+  /** Uang masuk ke Dana Utama dari hutang / pindah Kas Hutang */
   totalDebtIn?: Rupiah
-  /** Uang keluar dari saldo utama untuk memberi piutang / bayar hutang */
+  /** Uang keluar dari Dana Utama untuk memberi piutang / bayar hutang */
   totalDebtOut?: Rupiah
-  /** max(0, income - iuran); dasar jatah bucket. */
+  /** max(0, income - iuran + debtIn(main) - debtOut(main)); dasar jatah bucket bersih. */
   allocatable: Rupiah
-  /** = income - expense(net, termasuk iuran) - deposit + debtIn - debtOut */
+  /** = income - expense(net, termasuk iuran) - deposit + debtIn(main) - debtOut(main) */
   balance: Rupiah
 }
 
 export interface SavingsBalances {
-  /** Saldo kompartemen Sisa (sweep - pengeluaran source sisa +/- debt sisa) */
+  /** Saldo kompartemen Sisa (sweep - pengeluaran source sisa +/- debt/transfer sisa) */
   sisaBalance: Rupiah
-  /** Saldo kompartemen Allocation (setoran - pengeluaran source allocation +/- debt allocation) */
+  /** Saldo kompartemen Allocation (setoran - pengeluaran source allocation +/- debt/transfer allocation) */
   allocationBalance: Rupiah
   totalSavings: Rupiah
 }

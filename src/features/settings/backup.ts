@@ -3,6 +3,7 @@ import { STORES, type StoreName } from '@/core/db/schema'
 import type { Bucket, Category, Debt, Goal, MonthSweep, Profile, RecurringIncome, Transaction } from '@/core/finance/types'
 import { isValidDateStr, isValidPeriodKey } from '@/core/finance/period'
 import { calcSavingsState } from '@/core/finance/savings'
+import { calcDebtFundBalance } from '@/core/finance/debts'
 import { hasSafeFinanceTotals } from '@/core/finance/safe-totals'
 // Legacy credentials must remain excluded from old backup files.
 const VOICE_CREDENTIAL_KEY = 'groq-voice-credential'
@@ -13,6 +14,7 @@ const ITERATIONS = 250_000
 const MAX_BACKUP_BYTES = 20 * 1024 * 1024
 const STORE_NAMES = Object.values(STORES) as StoreName[]
 const REQUIRED_LEGACY_STORES = STORE_NAMES.filter(name => name !== STORES.debts)
+const VALID_DEBT_SOURCES = ['debt_fund', 'main', 'sisa', 'allocation']
 
 type BackupStores = Record<StoreName, Record<string, unknown>[]>
 type PlainBackup = { format: string; version: number; encrypted: false; exportedAt: string; stores: BackupStores }
@@ -35,6 +37,17 @@ const isText = (value: unknown): value is string => typeof value === 'string' &&
 const isNatural = (value: unknown): value is number => Number.isSafeInteger(value) && Number(value) >= 0
 const isAmount = (value: unknown): value is number => Number.isSafeInteger(value) && Number(value) > 0
 const isHex = (value: unknown, length: number) => typeof value === 'string' && new RegExp(`^[a-f0-9]{${length}}$`, 'i').test(value)
+
+function validDebtSplits(splits: unknown): boolean {
+  if (splits === undefined) return true
+  if (!Array.isArray(splits) || splits.length === 0 || splits.length > 8) return false
+  return splits.every(leg => isObject(leg) && VALID_DEBT_SOURCES.includes(String(leg.source)) && isAmount(leg.amount))
+}
+
+function validIdList(list: unknown): boolean {
+  if (list === undefined) return true
+  return Array.isArray(list) && list.length <= 20 && list.every(isText)
+}
 
 function normalizeStores(raw: unknown): BackupStores {
   if (!isObject(raw)) throw invalid('Isi backup tidak lengkap.')
@@ -85,6 +98,7 @@ function assertRecords(stores: unknown): asserts stores is BackupStores {
       || !Number.isInteger(p.periodStartDay) || p.periodStartDay < 1 || p.periodStartDay > 28
       || !((p.pinHash === '' && p.pinSalt === '') || (isHex(p.pinHash, 64) && isHex(p.pinSalt, 32))) || !isNatural(p.createdAt)
       || bucketById.get(p.defaultBucketId)?.isSavings !== false
+      || (p.debtProtectedBucketIds !== undefined && (!Array.isArray(p.debtProtectedBucketIds) || !p.debtProtectedBucketIds.every(isText)))
       || (p.currency !== undefined && (!isObject(p.currency) || p.currency.code !== 'IDR'
         || typeof p.currency.format !== 'string' || !['Rp#.###', 'Rp #.###', '#.###'].includes(p.currency.format)))) throw invalid('Profil pada backup tidak valid.')
   }
@@ -105,14 +119,16 @@ function assertRecords(stores: unknown): asserts stores is BackupStores {
     || !isNatural(b.sortOrder) || typeof b.allowOverbudget !== 'boolean' || typeof b.isSavings !== 'boolean') throw invalid('Bucket pada backup tidak valid.')
   for (const t of transactions) {
     const isDebtTx = t?.type === 'debt_in' || t?.type === 'debt_out'
-    if (!isText(t?.id) || !['income', 'expense', 'iuran', 'savings_deposit', 'savings_expense', 'debt_in', 'debt_out'].includes(t.type)
+    const isDebtTransfer = t?.type === 'debt_transfer'
+    if (!isText(t?.id) || !['income', 'expense', 'iuran', 'savings_deposit', 'savings_expense', 'debt_in', 'debt_out', 'debt_transfer'].includes(t.type)
       || !isAmount(t.amount) || !isValidDateStr(t.date) || !isNatural(t.createdAt) || !isNatural(t.updatedAt)
       || (t.note !== undefined && typeof t.note !== 'string')
       || (t.categoryId !== undefined && !isText(t.categoryId))
       || (t.bucketId !== undefined && !isText(t.bucketId))
       || (t.recurringId !== undefined && (!isText(t.recurringId) || t.type !== 'income'))
       || (t.debtId !== undefined && (!isText(t.debtId) || !isDebtTx))
-      || (t.savingsSource !== undefined && t.type !== 'savings_expense' && !isDebtTx)
+      || (t.debtFund !== undefined && (typeof t.debtFund !== 'boolean' || (!isDebtTx && t.debtFund)))
+      || (t.savingsSource !== undefined && t.type !== 'savings_expense' && !isDebtTx && !isDebtTransfer)
       || (t.refundedAmount !== undefined && (!isNatural(t.refundedAmount) || t.refundedAmount > t.amount || (t.type !== 'expense' && t.refundedAmount !== 0)))
       || (t.deleted !== undefined && typeof t.deleted !== 'boolean')) throw invalid('Transaksi pada backup tidak valid.')
     if (t.type === 'income' && (!t.categoryId || categoryById.get(t.categoryId)?.type !== 'income' || t.bucketId !== undefined)) throw invalid('Kategori pemasukan tidak cocok.')
@@ -120,7 +136,8 @@ function assertRecords(stores: unknown): asserts stores is BackupStores {
     if (t.type === 'iuran' && (t.categoryId !== 'cat-iuran' || t.bucketId !== undefined || (t.refundedAmount ?? 0) !== 0)) throw invalid('Transaksi iuran tidak cocok.')
     if (t.type === 'savings_deposit' && (t.categoryId !== 'cat-tabungan' || !t.bucketId || bucketById.get(t.bucketId)?.isSavings !== true)) throw invalid('Kategori atau bucket setoran tidak cocok.')
     if (t.type === 'savings_expense' && (!['sisa', 'allocation'].includes(t.savingsSource ?? '') || t.categoryId !== undefined || t.bucketId !== undefined || !isText(t.note))) throw invalid('Pengeluaran tabungan tidak valid.')
-    if (isDebtTx && (t.categoryId !== undefined || t.bucketId !== undefined || (t.savingsSource !== undefined && !['sisa', 'allocation'].includes(t.savingsSource)))) throw invalid('Transaksi hutang/piutang tidak valid.')
+    if ((isDebtTx || isDebtTransfer) && (t.categoryId !== undefined || t.bucketId !== undefined || (t.savingsSource !== undefined && !['sisa', 'allocation'].includes(t.savingsSource)))) throw invalid('Transaksi hutang/piutang tidak valid.')
+    if (t.debtFund && t.savingsSource !== undefined) throw invalid('Transaksi Kas Hutang tidak valid.')
   }
   for (const r of recurring) if (!isText(r?.id) || !isText(r.name) || !isAmount(r.amount)
     || !Number.isInteger(r.dayOfMonth) || r.dayOfMonth < 1 || r.dayOfMonth > 28
@@ -135,8 +152,10 @@ function assertRecords(stores: unknown): asserts stores is BackupStores {
       || (d.whatsapp !== undefined && typeof d.whatsapp !== 'string')
       || (d.note !== undefined && typeof d.note !== 'string')
       || typeof d.affectBalance !== 'boolean'
-      || (d.source !== undefined && !['main', 'sisa', 'allocation'].includes(d.source))
+      || (d.source !== undefined && !VALID_DEBT_SOURCES.includes(d.source))
+      || !validDebtSplits(d.splits)
       || (d.transactionId !== undefined && !isText(d.transactionId))
+      || !validIdList(d.transactionIds)
       || (d.deleted !== undefined && typeof d.deleted !== 'boolean')
       || !isNatural(d.createdAt) || !isNatural(d.updatedAt)
       || !Array.isArray(d.payments)) throw invalid('Data hutang/piutang pada backup tidak valid.')
@@ -144,8 +163,10 @@ function assertRecords(stores: unknown): asserts stores is BackupStores {
       if (!isObject(p) || !isText(p.id) || !isAmount(p.amount) || !isValidDateStr(p.date)
         || (p.note !== undefined && typeof p.note !== 'string')
         || typeof p.affectBalance !== 'boolean'
-        || (p.source !== undefined && !['main', 'sisa', 'allocation'].includes(p.source as string))
+        || (p.source !== undefined && !VALID_DEBT_SOURCES.includes(p.source as string))
+        || !validDebtSplits(p.splits)
         || (p.transactionId !== undefined && !isText(p.transactionId))
+        || !validIdList(p.transactionIds)
         || !isNatural(p.createdAt)) throw invalid('Riwayat cicilan hutang/piutang pada backup tidak valid.')
     }
   }
@@ -168,6 +189,7 @@ function assertRecords(stores: unknown): asserts stores is BackupStores {
   if (!hasSafeFinanceTotals(transactions, sweeps, profiles[0])) throw invalid('Total nominal melewati batas hitungan rupiah yang aman.')
   const savings = calcSavingsState(sweeps, transactions)
   if (![savings.sisaBalance, savings.allocationBalance, savings.totalSavings].every(isNatural)) throw invalid('Saldo kompartemen tabungan tidak valid.')
+  if (!isNatural(calcDebtFundBalance(transactions))) throw invalid('Saldo Kas Hutang pada backup tidak valid.')
   const transactionById = new Map(transactions.map(item => [item.id, item]))
   for (const goal of goals) {
     const expense = transactionById.get(`goal-use:${goal.id}`)

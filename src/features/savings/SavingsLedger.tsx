@@ -23,10 +23,10 @@ export function SavingsLedger() {
     ...transactions.filter(tx => !tx.deleted && (
       tx.type === 'savings_deposit'
       || tx.type === 'savings_expense'
-      || ((tx.type === 'debt_in' || tx.type === 'debt_out') && Boolean(tx.savingsSource))
+      || ((tx.type === 'debt_in' || tx.type === 'debt_out' || tx.type === 'debt_transfer') && Boolean(tx.savingsSource))
     )).map(tx => {
-      const isDebt = tx.type === 'debt_in' || tx.type === 'debt_out'
-      const incoming = tx.type === 'savings_deposit' || tx.type === 'debt_in'
+      const isDebt = tx.type === 'debt_in' || tx.type === 'debt_out' || tx.type === 'debt_transfer'
+      const incoming = tx.type === 'savings_deposit' || tx.type === 'debt_in' || tx.type === 'debt_transfer'
       return {
         id: `transaction:${tx.id}`,
         source: tx.type === 'savings_deposit' ? 'allocation' : tx.savingsSource,
@@ -35,9 +35,11 @@ export function SavingsLedger() {
         amount: tx.amount,
         title: tx.type === 'savings_deposit'
           ? 'Setoran tabungan'
-          : isDebt
-            ? (tx.note || (incoming ? 'Dana hutang / piutang masuk' : 'Dana hutang / piutang keluar'))
-            : (tx.note || 'Pakai tabungan'),
+          : tx.type === 'debt_transfer'
+            ? (tx.note || 'Alokasi dari Kas Hutang')
+            : isDebt
+              ? (tx.note || (incoming ? 'Dana hutang / piutang masuk' : 'Dana hutang / piutang keluar'))
+              : (tx.note || 'Pakai tabungan'),
         note: tx.type === 'savings_deposit' ? tx.note ?? '' : '',
         time: tx.createdAt,
         date: tx.date,

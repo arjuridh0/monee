@@ -1,7 +1,8 @@
 /**
  * Balance - dok 08 §2
- * saldo = income - expense(net refund) - setoran tabungan + debt_in(main) - debt_out(main)
- * savings_expense & debt yang memakai tabungan tidak menyentuh saldo utama.
+ * saldo = income - expense(net refund) - setoran tabungan + debt_in(main) - debt_out(main) + debt_transfer(main)
+ * allocatable (dana bersih bucket) = max(0, income - iuran + debt_in(main) - debt_out(main) + debt_transfer(main))
+ * savings_expense, debtFund, & debt yang memakai tabungan tidak menyentuh saldo utama.
  * ponytail: 1 fungsi pure, satu loop
  */
 import type { Transaction, BalanceState } from './types'
@@ -36,10 +37,13 @@ export function calcBalance(txs: Transaction[]): BalanceState {
         totalSavingsDeposit += t.amount
         break
       case 'debt_in':
-        if (!t.savingsSource) totalDebtIn += t.amount
+        if (!t.savingsSource && !t.debtFund) totalDebtIn += t.amount
         break
       case 'debt_out':
-        if (!t.savingsSource) totalDebtOut += t.amount
+        if (!t.savingsSource && !t.debtFund) totalDebtOut += t.amount
+        break
+      case 'debt_transfer':
+        if (!t.savingsSource) totalDebtIn += t.amount
         break
       case 'savings_expense':
         // uang sudah keluar dari saldo saat sweep/setoran
@@ -54,7 +58,7 @@ export function calcBalance(txs: Transaction[]): BalanceState {
     totalSavingsDeposit,
     totalDebtIn,
     totalDebtOut,
-    allocatable: Math.max(0, totalIncome - totalIuran),
+    allocatable: Math.max(0, totalIncome - totalIuran + totalDebtIn - totalDebtOut),
     balance: totalIncome - totalExpense - totalSavingsDeposit + totalDebtIn - totalDebtOut,
   }
 }

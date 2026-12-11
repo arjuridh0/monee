@@ -10,6 +10,7 @@ import { getToday, isInPeriod } from '@/core/finance/period'
 import { validateTransaction } from '@/core/finance/guards'
 import { isPeriodLocked } from '@/core/finance/period-lock'
 import type { Transaction } from '@/core/finance/types'
+import { useRupiah } from '@/hooks/useRupiah'
 import { useMoneeStore } from '@/store'
 import { FuseButton } from '@/components/reactbits/FuseButton'
 import { CategoryIcon } from '@/components/ui/CategoryIcon'
@@ -30,6 +31,7 @@ const ReceiptDialog = lazy(() => import('@/features/ocr/ReceiptDialog').then(mod
 type TransactionKind = 'expense' | 'income'
 
 export function QuickAddDialog({ open, onClose, initialVoice = false }: QuickAddDialogProps) {
+  const rupiah = useRupiah()
   const returnFocus = useRef(document.activeElement instanceof HTMLElement ? document.activeElement : null)
   useEffect(() => {
     const trigger = returnFocus.current
@@ -166,22 +168,30 @@ export function QuickAddDialog({ open, onClose, initialVoice = false }: QuickAdd
         <Button variant="secondary" onClick={() => { receiptReturnsToVoice.current = false; setReceiptOpen(true) }}><ScanLine size={18} aria-hidden="true" />Scan struk</Button>
       </div>
       {error && <InlineError>{error}</InlineError>}
-      {savingsDeposit && <p className="quick-add-savings-note">Setoran ini masuk ke Tabungan dan memakai saldo periode.</p>}
+      {savingsDeposit && <p className="quick-add-savings-note">Setoran ini masuk ke Tabungan Rencana dan memakai saldo periode.</p>}
       {kind === 'expense' && <div className="quick-add-buckets" role="group" aria-label="Bucket">{availableBuckets.map(bucket => {
-        const item = progress.find(item => item.bucket.id === bucket.id)
-        const full = !bucket.allowOverbudget && (item?.remaining ?? 0) <= 0
-        return <button type="button" key={bucket.id} disabled={full} aria-label={`${bucket.name}${full ? ' - penuh' : ''}`} aria-pressed={!iuran && selectedBucketId === bucket.id} onClick={() => { setBucketId(bucket.id); setIuran(false); setError('') }}><span className="quick-bucket-title"><CategoryIcon name={bucket.icon} size={18} />{bucket.name}{full ? ' - penuh' : ''}</span><progress aria-hidden="true" max="100" value={item?.progressPct ?? 0} /></button>
+        const item = progress.find(entry => entry.bucket.id === bucket.id)
+        const remaining = item?.remaining ?? 0
+        const full = !bucket.allowOverbudget && remaining <= 0
+        return <button type="button" key={bucket.id} disabled={full} aria-label={`${bucket.name}${full ? ' - penuh' : ''}`} aria-pressed={!iuran && selectedBucketId === bucket.id} onClick={() => { setBucketId(bucket.id); setIuran(false); setError('') }}>
+          <span className="quick-bucket-title"><CategoryIcon name={bucket.icon} size={18} />{bucket.name}{full ? ' - penuh' : ''}</span>
+          <small className="quick-bucket-remaining font-tabular">
+            {full ? 'Jatah habis' : remaining < 0 ? `Lewat ${rupiah(Math.abs(remaining))}` : `Sisa ${rupiah(remaining)}`}
+          </small>
+          <progress aria-hidden="true" max="100" value={item?.progressPct ?? 0} />
+        </button>
       })}</div>}
       {kind === 'expense' && !savingsDeposit && <div className="quick-add-special" role="group" aria-label="Pengeluaran khusus">
         <button type="button" aria-label={iuranCategory?.name ?? 'Iuran / Cicilan'} aria-pressed={iuran}
           onClick={() => { setIuran(true); setBucketId(''); setError('') }}>
           <span className="quick-bucket-title"><CategoryIcon name={iuranCategory?.icon ?? 'shield'} size={18} />{iuranCategory?.name ?? 'Iuran / Cicilan'}</span>
+          <small className="quick-special-desc">Tagihan tetap yang dipotong dulu dari pemasukan sebelum dibagi ke bucket.</small>
         </button>
       </div>}
       <DateField label="Tanggal" value={date} max={getToday()}
         onChange={value => { setDate(value); setError('') }} disabled={busy} />
       <TextField label="Catatan (opsional)" value={note} maxLength={200}
-        placeholder="Tambahkan catatan" onChange={event => setNote(event.target.value)} disabled={busy} />
+        placeholder="Misal: Kopi pagi, bensin motor, makan siang" onChange={event => setNote(event.target.value)} disabled={busy} />
       </fieldset>
     </form>
   </Dialog>

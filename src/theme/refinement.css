@@ -15,6 +15,9 @@ html { scroll-padding-block:24px calc(var(--bottom-nav-h) + 32px); }
 .app-shell .ui-chip { font-weight:500; border-radius:10px; }
 .app-shell .ui-icon-button { border-radius:50%; background:var(--surface-2); color:var(--text-secondary); }
 .app-shell .ui-icon-button:hover { background:var(--accent-soft); color:var(--accent-ink); }
+.app-shell .rb-flip-trigger { width:auto; padding:0 12px; border-radius:999px; white-space:nowrap; flex-shrink:0; }
+.app-shell .rb-flip--back .rb-flip-trigger { background:var(--surface); color:var(--accent-ink); }
+.app-shell .rb-flip--back .rb-flip-trigger:hover { background:var(--accent-soft); color:var(--accent-ink); }
 .app-shell .rb-segment { border-radius:17px; padding:5px; }
 .app-shell .rb-segment button,.app-shell .rb-segment-thumb { border-radius:12px; }
 .app-shell .rb-fuse { border-radius:var(--r-btn); min-height:48px; }
@@ -51,7 +54,7 @@ html { scroll-padding-block:24px calc(var(--bottom-nav-h) + 32px); }
 .app-shell .dashboard-hero-mascot { z-index:2; top:-30px; right:16px; width:126px; height:120px; pointer-events:none; }
 .app-shell .dashboard-hero-mascot > .mascot-canvas { left:-28px; top:-30px; transform:scale(.8); }
 .app-shell .dashboard-balance-stage .rb-flip { padding:22px; border:1px solid var(--border-soft); border-radius:26px; box-shadow:var(--shadow-card); }
-.app-shell .dashboard-balance-stage .rb-flip-header { padding-right:112px; font-weight:700; margin-bottom:8px; min-height:36px; }
+.app-shell .dashboard-balance-stage .rb-flip-header { padding-right:112px; font-weight:700; margin-bottom:8px; min-height:36px; gap:8px; }
 .app-shell .dashboard-balance-stage .rb-flip-side[data-active="false"] { inset:22px; }
 .app-shell .welcome-balance { gap:10px; }
 .app-shell .welcome-balance > strong { padding-right:80px; font:700 clamp(30px,4vw,40px)/1.15 var(--font-body); letter-spacing:-.035em; overflow-wrap:anywhere; }
@@ -195,6 +198,8 @@ html { scroll-padding-block:24px calc(var(--bottom-nav-h) + 32px); }
 }
 @media (max-width:360px) {
   .app-shell .app-workspace { padding-inline:16px; }
+  .app-shell .rb-flip-trigger { width:44px; padding:0; border-radius:50%; }
+  .app-shell .rb-flip-trigger span { display:none; }
   .app-shell .settings-row { gap:9px; padding-inline:12px; }
   .app-shell .settings-row-label { font-size:13px; }
   .app-shell .settings-row-value { max-width:36%; font-size:11px; }

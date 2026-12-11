@@ -1,7 +1,7 @@
 import { getConfiguredPeriod } from '@/core/finance/period-config'
 import { formatPercent } from '@/core/finance/percent'
 import { useEffect, useRef, useState } from 'react'
-import { ArrowDownLeft, ArrowUpRight, ChevronRight, HandCoins, LockKeyhole, Plus } from 'lucide-react'
+import { ArrowDownLeft, ArrowUpRight, ChevronRight, HandCoins, LockKeyhole, Plus, SlidersHorizontal } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Button, Card, ProgressBar } from '@/components/ui/controls'
 import { Dialog } from '@/components/ui/Dialog'
@@ -30,9 +30,29 @@ interface SalaryAction {
   status: 'saving' | 'recorded'
 }
 
+function formatPeriodRange(start: string, end: string): string {
+  const startDate = new Date(`${start}T00:00:00Z`)
+  const endDate = new Date(`${end}T00:00:00Z`)
+  const sameYear = startDate.getUTCFullYear() === endDate.getUTCFullYear()
+  const startLabel = startDate.toLocaleDateString('id-ID', {
+    day: 'numeric',
+    month: 'short',
+    ...(sameYear ? {} : { year: 'numeric' }),
+    timeZone: 'UTC',
+  })
+  const endLabel = endDate.toLocaleDateString('id-ID', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  })
+  return `${startLabel} – ${endLabel}`
+}
+
 function BucketProgressCard({ item }: { item: BucketProgress }) {
   const rupiah = useRupiah()
-  const { bucket, budgetAmount, spentAmount, progressPct } = item
+  const { bucket, budgetAmount, spentAmount, remaining, progressPct } = item
+  const over = remaining < 0
   return <div className={`dashboard-bucket${bucket.isSavings ? ' dashboard-bucket--savings' : ''}`}
     role="group" aria-label={`Jatah ${bucket.name}`}>
     <div className="dashboard-bucket-heading"><span className="dashboard-bucket-icon" style={{ background: bucket.color }}><CategoryIcon name={bucket.icon} /></span><h3>{bucket.name}</h3>
@@ -40,8 +60,13 @@ function BucketProgressCard({ item }: { item: BucketProgress }) {
       <span className="dashboard-bucket-percent">{formatPercent(progressPct)}%</span>
     </div>
     <ProgressBar label={`Pemakaian ${bucket.name}`} value={progressPct} />
-    <p className="dashboard-bucket-amount"><strong className="font-tabular">{rupiah(spentAmount)}</strong>
-      <span>dari {rupiah(budgetAmount)}</span></p>
+    <div className="dashboard-bucket-foot">
+      <p className="dashboard-bucket-amount"><strong className="font-tabular">{rupiah(spentAmount)}</strong>
+        <span>dari {rupiah(budgetAmount)}</span></p>
+      <span className={`dashboard-bucket-remaining font-tabular${over ? ' is-over' : ''}`}>
+        {over ? `Lewat ${rupiah(Math.abs(remaining))}` : `Sisa ${rupiah(remaining)}`}
+      </span>
+    </div>
   </div>
 }
 
@@ -53,7 +78,7 @@ function RecentTransaction({ transaction, buckets, categories }: {
   categories: Category[]
 }) {
   const rupiah = useRupiah()
-  const isIncoming = transaction.type === 'income' || transaction.type === 'debt_in'
+  const isIncoming = transaction.type === 'income' || transaction.type === 'debt_in' || transaction.type === 'debt_transfer'
   const presentation = transactionPresentation(transaction, buckets, categories)
   const label = presentation.name
   const date = new Date(`${transaction.date}T00:00:00`).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })
@@ -76,33 +101,38 @@ function SavingsPockets({ snapshot, onOpenSavings }: { snapshot: FinanceSnapshot
   const rupiah = useRupiah()
   return <div className="dashboard-savings-pockets">
     <button type="button" className="dashboard-savings-pocket" onClick={onOpenSavings} aria-label={`Sisa ${rupiah(snapshot.savings.sisaBalance)}, buka Tabungan`}>
-      <span>Sisa</span><strong className="font-tabular">{rupiah(snapshot.savings.sisaBalance)}</strong><small>Dari saldo akhir</small>
+      <span className="dashboard-savings-pocket__top"><span>Sisa</span><ChevronRight size={15} aria-hidden="true" /></span>
+      <strong className="font-tabular">{rupiah(snapshot.savings.sisaBalance)}</strong>
+      <small>Otomatis dari saldo akhir periode</small>
     </button>
     <button type="button" className="dashboard-savings-pocket" onClick={onOpenSavings} aria-label={`Dari Allocation ${rupiah(snapshot.savings.allocationBalance)}, buka Tabungan`}>
-      <span>Dari Allocation</span><strong className="font-tabular">{rupiah(snapshot.savings.allocationBalance)}</strong><small>Tujuan impianmu</small>
+      <span className="dashboard-savings-pocket__top"><span>Dari Allocation</span><ChevronRight size={15} aria-hidden="true" /></span>
+      <strong className="font-tabular">{rupiah(snapshot.savings.allocationBalance)}</strong>
+      <small>Tabungan rencana &amp; tujuan</small>
     </button>
   </div>
 }
 
 function ActiveDebtsSummary({ snapshot, onOpenDebts }: { snapshot: FinanceSnapshot; onOpenDebts: () => void }) {
   const rupiah = useRupiah()
-  const { totalPayable, totalReceivable, activePayableCount, activeReceivableCount } = snapshot.debts
-  if (activePayableCount === 0 && activeReceivableCount === 0) return null
+  const { totalPayable, totalReceivable, activePayableCount, activeReceivableCount, kasBalance } = snapshot.debts
+  if (activePayableCount === 0 && activeReceivableCount === 0 && kasBalance <= 0) return null
+  const parts: string[] = []
+  if (activePayableCount > 0) parts.push(`Hutang ${rupiah(totalPayable)}`)
+  if (activeReceivableCount > 0) parts.push(`Piutang ${rupiah(totalReceivable)}`)
+  if (kasBalance > 0) parts.push(`Kas Hutang ${rupiah(kasBalance)}`)
+
   return (
     <button
       type="button"
       className="dashboard-debts-card"
       onClick={onOpenDebts}
-      aria-label={`Hutang aktif ${rupiah(totalPayable)}, piutang aktif ${rupiah(totalReceivable)}, buka Hutang`}
+      aria-label={`Hutang aktif ${rupiah(totalPayable)}, piutang aktif ${rupiah(totalReceivable)}, kas hutang ${rupiah(kasBalance)}, buka Hutang`}
     >
       <span className="dashboard-debts-icon" aria-hidden="true"><HandCoins size={18} /></span>
       <span className="dashboard-debts-copy">
-        <strong>Hutang &amp; Piutang aktif</strong>
-        <small className="font-tabular">
-          {activePayableCount > 0 && `Hutang ${rupiah(totalPayable)}`}
-          {activePayableCount > 0 && activeReceivableCount > 0 ? ' · ' : ''}
-          {activeReceivableCount > 0 && `Piutang ${rupiah(totalReceivable)}`}
-        </small>
+        <strong>Hutang &amp; Kas Hutang</strong>
+        <small className="font-tabular">{parts.join(' · ')}</small>
       </span>
       <ChevronRight size={16} className="dashboard-debts-chevron" aria-hidden="true" />
     </button>
@@ -265,15 +295,29 @@ export function WelcomeDashboard() {
         <div className="dashboard-hero-mascot"><MascotCanvas mascotId={profile?.mascotId ?? 'mochi'} state={savingsFlipped ? 'happy' : 'idle'} size={190} /></div>
         <FlipCard flipped={savingsFlipped} onFlipChange={setSavingsFlipped}
           front={<div className="welcome-balance"><strong aria-label="Saldo periode" className="font-tabular">{rupiah(snapshot.balance.balance)}</strong>
-            <div className="dashboard-money-summary"><span className="money-income"><ArrowDownLeft size={14} /> Masuk {rupiah(snapshot.balance.totalIncome)}</span>
-              <span className="money-expense"><ArrowUpRight size={14} /> Belanja {rupiah(snapshot.balance.totalExpense)}</span>
+            <div className="dashboard-money-summary"><span className="money-income"><ArrowDownLeft size={14} aria-hidden="true" /> Masuk {rupiah(snapshot.balance.totalIncome)}</span>
+              <span className="money-expense"><ArrowUpRight size={14} aria-hidden="true" /> Belanja {rupiah(snapshot.balance.totalExpense)}</span>
               <span className="money-savings">Ke tabungan {rupiah(snapshot.balance.totalSavingsDeposit)}</span></div>
-            <small>{snapshot.period.start} — {snapshot.period.end}</small></div>}
+            <small>Periode {formatPeriodRange(snapshot.period.start, snapshot.period.end)}</small></div>}
           back={<section aria-label="Ringkasan tabungan"><div className="dashboard-savings-total"><span>Total tabungan</span><strong className="font-tabular">{rupiah(snapshot.savings.totalSavings)}</strong></div>
             <SavingsPockets snapshot={snapshot} onOpenSavings={() => navigate('/tabungan')} /></section>} />
       </div>
       {!savingsFlipped && <>
-      <section className="welcome-allocation" aria-label="Alokasi bulan ini"><h2>Jatah bulan ini</h2>
+      <div className="dashboard-quick-actions">
+        <Button variant="secondary" onClick={() => setAdding(true)}>
+          <Plus size={16} aria-hidden="true" /> Tambah pemasukan
+        </Button>
+        <Button variant="secondary" onClick={() => navigate('/tabungan?tab=hutang')}>
+          <HandCoins size={16} aria-hidden="true" /> Hutang &amp; Kas
+        </Button>
+      </div>
+      <section className="welcome-allocation" aria-label="Alokasi bulan ini">
+        <header className="welcome-section-head">
+          <h2>Jatah bulan ini</h2>
+          <Link to="/pengaturan" className="welcome-section-link">
+            <SlidersHorizontal size={14} aria-hidden="true" /> Atur jatah
+          </Link>
+        </header>
         <div className="welcome-buckets-grid">
           {snapshot.buckets.filter(item => !item.bucket.isSavings).sort(byBucketOrder)
             .map(item => <BucketProgressCard key={item.bucket.id} item={item} />)}
@@ -283,7 +327,6 @@ export function WelcomeDashboard() {
       </section>
       <SavingsPockets snapshot={snapshot} onOpenSavings={() => navigate('/tabungan')} />
       <ActiveDebtsSummary snapshot={snapshot} onOpenDebts={() => navigate('/tabungan?tab=hutang')} />
-      <Button variant="secondary" onClick={() => setAdding(true)}><Plus size={18} aria-hidden="true" /> Tambah pemasukan</Button>
       </>}
       {savingsFlipped && <SavingsBack snapshot={snapshot} transactions={transactions} sweeps={sweeps}
         onDeposit={() => navigate('/tabungan?action=deposit')} onSpend={() => navigate('/tabungan?action=spend')} />}

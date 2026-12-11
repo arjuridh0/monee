@@ -51,9 +51,10 @@ export function FlipCard({ front, back, flipped, defaultFlipped = false, onFlipC
       ref={node => { if (node) { if (side === shown) node.removeAttribute('inert'); else node.setAttribute('inert', '') } }}
       style={{ transform: !reduce && side ? 'rotateY(180deg)' : 'none', ...(reduce && side !== shown ? { visibility: 'hidden' as const } : {}) }}>
       <header className="rb-flip-header"><span>{side ? 'Tabungan' : 'Saldo periode'}</span>
-        {hasBack && <button type="button" className="ui-icon-button" aria-controls={`${id}-${side ? 'back' : 'front'}`} aria-pressed={shown}
+        {hasBack && <button type="button" className="ui-icon-button rb-flip-trigger" aria-controls={`${id}-${side ? 'back' : 'front'}`} aria-pressed={shown}
           aria-label={side ? 'Kembali ke saldo periode' : 'Lihat tabungan'} disabled={disabled} onClick={flip}>
-          <RefreshCw size={18} aria-hidden="true" />
+          <RefreshCw size={15} aria-hidden="true" />
+          <span aria-hidden="true">{side ? 'Saldo' : 'Tabungan'}</span>
         </button>}
       </header>
       <div id={`${id}-${side ? 'back' : 'front'}`} className="rb-flip-face">{side ? back : front}</div>

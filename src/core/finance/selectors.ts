@@ -4,7 +4,7 @@
  * ponytail: 1 entry point, re-export tipe turunan
  */
 import type {
-  Transaction, Bucket, MonthSweep, Goal, RecurringIncome, Debt,
+  Transaction, Bucket, MonthSweep, Goal, RecurringIncome, Debt, Id,
   BalanceState, BucketProgress, SavingsState, DebtSummary, PeriodBounds, Profile,
 } from './types'
 import { isInPeriod } from './period'
@@ -13,13 +13,13 @@ import { calcBalance } from './balance'
 import { calcBucketBudgets, calcBucketProgress } from './allocation'
 import { calcSavingsState } from './savings'
 import { calcGoalProgress } from './goals'
-import { calcDebtSummary } from './debts'
+import { calcDebtCapacity, calcDebtFundBalance, calcDebtSummary } from './debts'
 import { isPeriodLocked } from './period-lock'
 import { shouldOfferRecurring } from './recurring'
 
-/** Tipe yang tampil di ledger utama (tabungan punya ledger sendiri) */
+/** Tipe yang tampil di ledger utama (tabungan & kas hutang punya ledger sendiri) */
 const MAIN_LEDGER_TYPES = new Set<Transaction['type']>([
-  'income', 'expense', 'iuran', 'savings_deposit', 'debt_in', 'debt_out',
+  'income', 'expense', 'iuran', 'savings_deposit', 'debt_in', 'debt_out', 'debt_transfer',
 ])
 
 export interface FinanceSnapshot {
@@ -49,16 +49,18 @@ export interface ComputeInput {
   recurringIncomes?: RecurringIncome[]
   today: string         // YYYY-MM-DD
   periodStartDay: number
-  periodChanges?: Profile['periodChanges']
+  periodChanges?: Profile['periodChanges'] | undefined
+  debtProtectedBucketIds?: Id[] | undefined
 }
 
 function byNewest(a: Transaction, b: Transaction): number {
   return b.date.localeCompare(a.date) || b.createdAt - a.createdAt
 }
 
-function isMainLedger(t: Transaction): boolean {
+export function isMainLedgerTransaction(t: Transaction): boolean {
   if (t.deleted || !MAIN_LEDGER_TYPES.has(t.type)) return false
-  if ((t.type === 'debt_in' || t.type === 'debt_out') && t.savingsSource) return false
+  if ((t.type === 'debt_in' || t.type === 'debt_out') && (t.savingsSource || t.debtFund)) return false
+  if (t.type === 'debt_transfer' && t.savingsSource) return false
   return true
 }
 
@@ -66,7 +68,7 @@ function isMainLedger(t: Transaction): boolean {
 function newestFive(transactions: Transaction[]): Transaction[] {
   const newest: Transaction[] = []
   for (const transaction of transactions) {
-    if (!isMainLedger(transaction)) continue
+    if (!isMainLedgerTransaction(transaction)) continue
     if (newest.length === 5 && byNewest(transaction, newest[4]!) >= 0) continue
     newest.push(transaction)
     newest.sort(byNewest)
@@ -80,12 +82,13 @@ export function computeSnapshot(input: ComputeInput): FinanceSnapshot {
   const {
     transactions, buckets, sweeps, goals,
     debts = [], recurringIncomes = [], today, periodStartDay,
+    debtProtectedBucketIds = [],
   } = input
 
   const period = getConfiguredPeriod(today, periodStartDay, input.periodChanges)
 
   const periodTxs = transactions
-    .filter(t => isMainLedger(t) && isInPeriod(t.date, period))
+    .filter(t => isMainLedgerTransaction(t) && isInPeriod(t.date, period))
     .sort(byNewest)
 
   const balance = calcBalance(periodTxs)
@@ -94,7 +97,16 @@ export function computeSnapshot(input: ComputeInput): FinanceSnapshot {
 
   const balances = calcSavingsState(sweeps, transactions)
   const goalProjection = calcGoalProgress(goals, balances.allocationBalance)
-  const debtSummary = calcDebtSummary(debts, today)
+
+  const kasBalance = calcDebtFundBalance(transactions)
+  const capacity = calcDebtCapacity({
+    periodTxs,
+    buckets,
+    savings: balances,
+    kasBalance,
+    protectedBucketIds: debtProtectedBucketIds,
+  })
+  const debtSummary = calcDebtSummary(debts, today, { kasBalance, capacity })
 
   const recentTxs = newestFive(transactions)
 

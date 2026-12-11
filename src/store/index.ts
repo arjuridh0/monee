@@ -26,10 +26,12 @@ import { reorderGoals, commitGoalUse, saveActiveGoal, deleteActiveGoal } from '@
 import {
   createDebt as persistCreateDebt,
   recordDebtPayment as persistDebtPayment,
+  transferDebtFund as persistTransferDebtFund,
   updateDebtMeta as persistDebtMeta,
   deleteDebt as persistDeleteDebt,
   type CreateDebtInput,
   type RecordDebtPaymentInput,
+  type TransferDebtFundInput,
   type UpdateDebtMetaInput,
 } from '@/features/debts/persistence'
 import { changePin as persistPinChange } from '@/features/security/change-pin'
@@ -66,6 +68,7 @@ interface MoneeState {
   /** Hydrate only after the caller has verified the current PIN. This is a UI/session gate, not database encryption. */
   unlockProfile:    (expected: Profile, canUnlock?: () => boolean) => Promise<void>
   saveProfile:      (p: Profile) => Promise<void>
+  saveDebtProtectedBuckets: (bucketIds: string[]) => Promise<void>
   changePin:        (currentPin: string, newPin: string) => Promise<void>
   finishOnboarding: (input: CompleteOnboardingInput) => Promise<void>
   addTransaction:   (t: Transaction) => Promise<void>
@@ -88,6 +91,7 @@ interface MoneeState {
   useGoal:          (id: string, expectedTarget: number) => Promise<void>
   createDebt:       (input: CreateDebtInput) => Promise<void>
   recordDebtPayment: (input: RecordDebtPaymentInput) => Promise<void>
+  transferDebtFund: (input: TransferDebtFundInput) => Promise<void>
   updateDebtMeta:   (input: UpdateDebtMetaInput) => Promise<void>
   deleteDebt:       (id: string) => Promise<void>
 }
@@ -115,6 +119,7 @@ function deriveSnapshot(state: {
     today: getToday(),
     periodStartDay: profile.periodStartDay,
     periodChanges: profile.periodChanges,
+    debtProtectedBucketIds: profile.debtProtectedBucketIds,
   })
 }
 
@@ -278,8 +283,19 @@ export const useMoneeStore = create<MoneeState>()((set, get) => ({
     if (p.name !== expected.name) changes.name = p.name
     if (p.mascotId !== expected.mascotId) changes.mascotId = p.mascotId
     if (JSON.stringify(p.currency) !== JSON.stringify(expected.currency) && p.currency) changes.currency = p.currency
+    if (p.debtProtectedBucketIds !== undefined && JSON.stringify(p.debtProtectedBucketIds) !== JSON.stringify(expected.debtProtectedBucketIds)) {
+      changes.debtProtectedBucketIds = p.debtProtectedBucketIds
+    }
     const db = await openDatabase()
     await savePreferences(db, changes, expected)
+    await get().load(); notifyDataChanged()
+  },
+
+  saveDebtProtectedBuckets: async (bucketIds) => {
+    const expected = get().profile
+    if (!expected) throw new Error('ERR_PROFILE_MISSING — Profil belum tersedia.')
+    const db = await openDatabase()
+    await savePreferences(db, { debtProtectedBucketIds: bucketIds }, expected)
     await get().load(); notifyDataChanged()
   },
 
@@ -382,8 +398,7 @@ export const useMoneeStore = create<MoneeState>()((set, get) => ({
   },
 
   deleteRecurringIncome: async (id) => {
-    const db = await openDatabase()
-    await persistDeleteRecurringIncome(db, id)
+    await persistDeleteRecurringIncome(await openDatabase(), id)
     await get().load(); notifyDataChanged()
   },
 
@@ -466,7 +481,7 @@ export const useMoneeStore = create<MoneeState>()((set, get) => ({
     if (hasPendingPeriodClosure(get().profile, get().transactions, get().sweeps, getToday())) {
       await runLazyEffects(db)
     }
-    let result: { debt: Debt; transaction?: Transaction }
+    let result: { debt: Debt; transaction?: Transaction; transactions: Transaction[] }
     try {
       result = await persistCreateDebt(db, input)
     } catch (error) {
@@ -486,7 +501,7 @@ export const useMoneeStore = create<MoneeState>()((set, get) => ({
     if (hasPendingPeriodClosure(get().profile, get().transactions, get().sweeps, getToday())) {
       await runLazyEffects(db)
     }
-    let result: { debt: Debt; transaction?: Transaction }
+    let result: { debt: Debt; transaction?: Transaction; transactions: Transaction[] }
     try {
       result = await persistDebtPayment(db, input)
     } catch (error) {
@@ -498,6 +513,24 @@ export const useMoneeStore = create<MoneeState>()((set, get) => ({
       announceMascotTransaction(result.transaction, get().snapshot)
       announceMilestone(before, get().snapshot)
     }
+  },
+
+  transferDebtFund: async (input) => {
+    const before = get().snapshot
+    const db = await openDatabase()
+    if (hasPendingPeriodClosure(get().profile, get().transactions, get().sweeps, getToday())) {
+      await runLazyEffects(db)
+    }
+    let saved: Transaction
+    try {
+      saved = await persistTransferDebtFund(db, input)
+    } catch (error) {
+      announceMascotError(error)
+      throw error
+    }
+    await get().load(); notifyDataChanged()
+    announceMascotTransaction(saved, get().snapshot)
+    announceMilestone(before, get().snapshot)
   },
 
   updateDebtMeta: async (input) => {

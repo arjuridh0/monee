@@ -1,7 +1,7 @@
 import { getConfiguredPeriod, offsetPeriod } from '@/core/finance/period-config'
 import { useMemo, useState } from 'react'
 import { useInRouterContext, useNavigate } from 'react-router-dom'
-import { ArrowLeft, ArrowRight, ChevronDown, SlidersHorizontal } from 'lucide-react'
+import { ArrowLeft, ArrowRight, BarChart3, ChevronDown, Search, SlidersHorizontal, X } from 'lucide-react'
 import { Button, Card, TextField } from '@/components/ui/controls'
 import { DateField } from '@/components/ui/DateField'
 import { InlineError } from '@/components/ui/feedback'
@@ -11,6 +11,7 @@ import { getToday, isInPeriod } from '@/core/finance/period'
 import { calcBalance } from '@/core/finance/balance'
 import { calcSavingsState } from '@/core/finance/savings'
 import { isPeriodLocked } from '@/core/finance/period-lock'
+import { isMainLedgerTransaction } from '@/core/finance/selectors'
 import type { DateStr, Profile, Transaction } from '@/core/finance/types'
 import { useRupiah } from '@/hooks/useRupiah'
 import { useMoneeStore } from '@/store'
@@ -59,6 +60,7 @@ function typeLabel(type: Transaction['type']) {
   if (type === 'savings_expense') return 'Pengeluaran tabungan'
   if (type === 'debt_in') return 'Hutang / Piutang masuk'
   if (type === 'debt_out') return 'Hutang / Piutang keluar'
+  if (type === 'debt_transfer') return 'Alokasi Kas Hutang'
   return 'Pengeluaran'
 }
 
@@ -90,7 +92,7 @@ function TransactionDetail({ transaction, onClose, locked }: { transaction: Tran
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [phase, setPhase] = useState('idle')
-  const isDebtTx = current.type === 'debt_in' || current.type === 'debt_out'
+  const isDebtTx = current.type === 'debt_in' || current.type === 'debt_out' || current.type === 'debt_transfer'
   const currentBucket = buckets.find(item => item.id === current.bucketId)
   const iuranName = categories.find(item => item.id === 'cat-iuran')?.name ?? 'Iuran / Cicilan'
   const editableBuckets = buckets.filter(item => !item.isSavings).sort((a, b) => a.sortOrder - b.sortOrder)
@@ -171,7 +173,7 @@ function TransactionDetail({ transaction, onClose, locked }: { transaction: Tran
       {isDebtTx ? (
         <div className="history-actions">
           <p className="history-locked-note" role="status">
-            Transaksi ini terhubung dengan buku Hutang &amp; Piutang agar sisa cicilan selalu cocok.
+            Transaksi ini terhubung dengan buku Hutang &amp; Kas Hutang agar saldo dan cicilan selalu cocok.
           </p>
           {inRouter && <DebtShortcutButton onClose={onClose} />}
         </div>
@@ -232,11 +234,7 @@ export function HistoryScreen() {
   const range = customRange
     ? { start: dateFrom || '0001-01-01', end: dateTo || today, key: 'custom' }
     : getRange(mode, today, offset, profile?.periodStartDay ?? 1, profile?.periodChanges)
-  const mainTransactions = transactions.filter(transaction =>
-    !transaction.deleted
-    && transaction.type !== 'savings_expense'
-    && !((transaction.type === 'debt_in' || transaction.type === 'debt_out') && transaction.savingsSource),
-  )
+  const mainTransactions = transactions.filter(isMainLedgerTransaction)
   const periodTransactions = mainTransactions.filter(transaction => isInPeriod(transaction.date, range))
   const summary = calcBalance(periodTransactions)
   const visibleTransactions = periodTransactions.filter(transaction => {
@@ -297,6 +295,22 @@ export function HistoryScreen() {
         {summary.totalSavingsDeposit > 0 && <small>Termasuk setoran tabungan</small>}</Card>
       <Card><span>Sisa periode</span><strong className="font-tabular">{rupiah(summary.balance)}</strong></Card>
     </section>
+    <div className="history-search">
+      <Search size={17} className="history-search-icon" aria-hidden="true" />
+      <label htmlFor="history-search-input" className="sr-only">Kata kunci</label>
+      <input
+        id="history-search-input"
+        type="search"
+        value={query}
+        onChange={event => setQuery(event.target.value)}
+        placeholder="Cari catatan atau bucket..."
+      />
+      {query && (
+        <button type="button" className="history-search-clear" aria-label="Hapus pencarian" onClick={() => setQuery('')}>
+          <X size={16} aria-hidden="true" />
+        </button>
+      )}
+    </div>
     <details className="history-filters">
       <summary><SlidersHorizontal size={17} aria-hidden="true" /><span>Filter transaksi</span>{filterCount > 0 && <span className="history-filter-count" aria-label={`${filterCount} filter aktif`}>{filterCount}</span>}<ChevronDown size={17} aria-hidden="true" /></summary>
       <div className="history-filter-grid">
@@ -318,6 +332,7 @@ export function HistoryScreen() {
           <option value="all">Semua jenis</option><option value="income">Pemasukan</option>
           <option value="expense">Pengeluaran</option><option value="savings_deposit">Setoran tabungan</option>
           <option value="debt_in">Hutang / Piutang masuk</option><option value="debt_out">Hutang / Piutang keluar</option>
+          <option value="debt_transfer">Alokasi Kas Hutang</option>
         </select></label>
         <label htmlFor="history-bucket">Bucket<select id="history-bucket" aria-label="Filter bucket" value={bucketFilter}
           onChange={event => setBucketFilter(event.target.value)}>
@@ -327,20 +342,22 @@ export function HistoryScreen() {
         </select></label>
         <TextField label="Nominal minimum" type="number" min="0" value={minimum} onChange={event => setMinimum(event.target.value)} />
         <TextField label="Nominal maksimum" type="number" min="0" value={maximum} onChange={event => setMaximum(event.target.value)} />
-        <TextField label="Kata kunci" type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Cari catatan atau bucket" />
         <Button variant="ghost" onClick={resetFilters}>Reset filter</Button>
       </div>
     </details>
-    <details className="history-analytics"><summary>Grafik periode</summary>
-      <p>Mengikuti periode dan filter yang kamu pilih.</p>
-      <FinanceCharts transactions={visibleTransactions} buckets={buckets} />
+    <details className="history-analytics">
+      <summary><BarChart3 size={17} aria-hidden="true" /><span>Grafik periode</span><ChevronDown size={17} aria-hidden="true" /></summary>
+      <div className="history-analytics-body">
+        <p>Mengikuti periode dan filter yang kamu pilih.</p>
+        <FinanceCharts transactions={visibleTransactions} buckets={buckets} />
+      </div>
     </details>
     <section className="history-list" aria-label="Daftar riwayat">
       {groups.length > 0 ? groups.map(group => <section className="history-day" key={group.date} aria-label={displayDate(group.date, { weekday: 'long', day: 'numeric', month: 'long' })}>
         <header><h2>{displayDate(group.date, { weekday: 'long', day: 'numeric', month: 'short' })}</h2>
           <span className="font-tabular">{rupiah(group.totals.balance)}</span></header>
         <Card><ul>{group.items.map(transaction => {
-          const incoming = transaction.type === 'income' || transaction.type === 'debt_in'
+          const incoming = transaction.type === 'income' || transaction.type === 'debt_in' || transaction.type === 'debt_transfer'
           const presentation = transactionPresentation(transaction, buckets, categories)
           const label = presentation.name
           return <li key={transaction.id}>

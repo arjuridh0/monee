@@ -33,14 +33,15 @@ const MAX_RECORD = 48 * 1024
 const MAX_CHANGES = 80
 const COLLECTIONS = new Set(['profile', 'buckets', 'categories', 'transactions', 'recurringIncomes', 'goals', 'debts', 'monthSweeps'])
 const PRIVATE_PROFILE_FIELDS = new Set(['pinHash', 'pinSalt', 'email', 'accountId', 'userId'])
+const VALID_DEBT_SOURCES = ['debt_fund', 'main', 'sisa', 'allocation']
 const RECORD_FIELDS: Record<string, Set<string>> = {
-  profile: new Set(['id', 'name', 'mascotId', 'periodStartDay', 'periodChanges', 'defaultBucketId', 'createdAt', 'currency']),
+  profile: new Set(['id', 'name', 'mascotId', 'periodStartDay', 'periodChanges', 'defaultBucketId', 'createdAt', 'currency', 'debtProtectedBucketIds']),
   buckets: new Set(['id', 'name', 'allocPercent', 'icon', 'color', 'sortOrder', 'allowOverbudget', 'isSavings']),
   categories: new Set(['id', 'name', 'icon', 'color', 'type', 'isDefault']),
-  transactions: new Set(['id', 'type', 'amount', 'date', 'note', 'categoryId', 'bucketId', 'savingsSource', 'refundedAmount', 'deleted', 'recurringId', 'debtId', 'createdAt', 'updatedAt']),
+  transactions: new Set(['id', 'type', 'amount', 'date', 'note', 'categoryId', 'bucketId', 'savingsSource', 'refundedAmount', 'deleted', 'recurringId', 'debtId', 'debtFund', 'createdAt', 'updatedAt']),
   recurringIncomes: new Set(['id', 'name', 'amount', 'dayOfMonth', 'categoryId', 'isActive', 'createdAt']),
   goals: new Set(['id', 'name', 'targetAmount', 'sortOrder', 'icon', 'usedAt', 'createdAt']),
-  debts: new Set(['id', 'direction', 'personName', 'whatsapp', 'amount', 'date', 'dueDate', 'note', 'affectBalance', 'source', 'transactionId', 'payments', 'deleted', 'createdAt', 'updatedAt']),
+  debts: new Set(['id', 'direction', 'personName', 'whatsapp', 'amount', 'date', 'dueDate', 'note', 'affectBalance', 'source', 'splits', 'transactionId', 'transactionIds', 'payments', 'deleted', 'createdAt', 'updatedAt']),
   monthSweeps: new Set(['id', 'periodKey', 'amount', 'perBucketDetail', 'sweptAt']),
 }
 
@@ -154,6 +155,21 @@ function validDate(value: unknown): value is string {
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value
 }
 
+function validSplits(value: unknown): boolean {
+  if (value === undefined) return true
+  if (!Array.isArray(value) || value.length === 0 || value.length > 8) return false
+  return value.every(leg => {
+    if (!leg || typeof leg !== 'object' || Array.isArray(leg)) return false
+    const item = leg as Record<string, unknown>
+    return VALID_DEBT_SOURCES.includes(String(item.source)) && safeInteger(item.amount, 1)
+  })
+}
+
+function validIdArray(value: unknown, maxLen = 20): boolean {
+  if (value === undefined) return true
+  return Array.isArray(value) && value.length <= maxLen && value.every(item => boundedString(item, 160))
+}
+
 function validRecord(collection: string, record: Record<string, unknown>): boolean {
   const fields = RECORD_FIELDS[collection]
   if (!fields || Object.keys(record).some(key => !fields.has(key))) return false
@@ -169,6 +185,7 @@ function validRecord(collection: string, record: Record<string, unknown>): boole
         && ['mochi', 'luna', 'bumi'].includes(String(record.mascotId))
         && safeInteger(record.periodStartDay, 1, 28) && boundedString(record.defaultBucketId, 160)
         && validTimestamp(record.createdAt)
+        && validIdArray(record.debtProtectedBucketIds, 50)
         && (record.periodChanges === undefined || (Array.isArray(record.periodChanges) && record.periodChanges.length <= 120
           && record.periodChanges.every(item => item && typeof item === 'object' && !Array.isArray(item)
             && validDate((item as Record<string, unknown>).effectiveFrom)
@@ -185,13 +202,14 @@ function validRecord(collection: string, record: Record<string, unknown>): boole
       return validName(record.name) && record.name.length <= 64 && boundedString(record.icon, 64)
         && validColor(record.color) && ['income', 'expense'].includes(String(record.type)) && typeof record.isDefault === 'boolean'
     case 'transactions':
-      return ['income', 'expense', 'iuran', 'savings_deposit', 'savings_expense', 'debt_in', 'debt_out'].includes(String(record.type))
+      return ['income', 'expense', 'iuran', 'savings_deposit', 'savings_expense', 'debt_in', 'debt_out', 'debt_transfer'].includes(String(record.type))
         && safeInteger(record.amount, 1) && validDate(record.date) && validTimestamp(record.createdAt)
         && validTimestamp(record.updatedAt) && (record.note === undefined || typeof record.note === 'string' && record.note.length <= 500)
         && (record.categoryId === undefined || boundedString(record.categoryId, 160))
         && (record.bucketId === undefined || boundedString(record.bucketId, 160))
         && (record.recurringId === undefined || boundedString(record.recurringId, 160))
         && (record.debtId === undefined || boundedString(record.debtId, 160))
+        && (record.debtFund === undefined || typeof record.debtFund === 'boolean')
         && (record.refundedAmount === undefined || safeInteger(record.refundedAmount, 0))
         && (record.deleted === undefined || typeof record.deleted === 'boolean')
         && (record.savingsSource === undefined || ['sisa', 'allocation'].includes(String(record.savingsSource)))
@@ -212,8 +230,10 @@ function validRecord(collection: string, record: Record<string, unknown>): boole
         && (record.dueDate === undefined || validDate(record.dueDate))
         && (record.note === undefined || (typeof record.note === 'string' && record.note.length <= 300))
         && typeof record.affectBalance === 'boolean'
-        && (record.source === undefined || ['main', 'sisa', 'allocation'].includes(String(record.source)))
+        && (record.source === undefined || VALID_DEBT_SOURCES.includes(String(record.source)))
+        && validSplits(record.splits)
         && (record.transactionId === undefined || boundedString(record.transactionId, 160))
+        && validIdArray(record.transactionIds, 8)
         && (record.deleted === undefined || typeof record.deleted === 'boolean')
         && validTimestamp(record.createdAt) && validTimestamp(record.updatedAt)
         && Array.isArray(record.payments) && record.payments.length <= 500
@@ -223,8 +243,10 @@ function validRecord(collection: string, record: Record<string, unknown>): boole
           return boundedString(p.id, 160) && safeInteger(p.amount, 1) && validDate(p.date)
             && (p.note === undefined || (typeof p.note === 'string' && p.note.length <= 300))
             && typeof p.affectBalance === 'boolean'
-            && (p.source === undefined || ['main', 'sisa', 'allocation'].includes(String(p.source)))
+            && (p.source === undefined || VALID_DEBT_SOURCES.includes(String(p.source)))
+            && validSplits(p.splits)
             && (p.transactionId === undefined || boundedString(p.transactionId, 160))
+            && validIdArray(p.transactionIds, 8)
             && validTimestamp(p.createdAt)
         })
     case 'monthSweeps':

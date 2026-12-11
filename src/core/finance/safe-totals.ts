@@ -4,7 +4,7 @@ import { calcBalance } from './balance'
 
 /** Bound each independent accumulator, including cancellation; transfers are not income twice. */
 export function hasSafeFinanceTotals(transactions: Transaction[], sweeps: MonthSweep[], profile?: Pick<Profile, 'periodStartDay' | 'periodChanges'>): boolean {
-  let income = 0, spending = 0, savingsIn = 0, savingsOut = 0
+  let income = 0, spending = 0, savingsIn = 0, savingsOut = 0, debtFundIn = 0, debtFundOut = 0
   for (const sweep of sweeps) {
     savingsIn += sweep.amount
     if (!Number.isSafeInteger(savingsIn)) return false
@@ -18,14 +18,21 @@ export function hasSafeFinanceTotals(transactions: Transaction[], sweeps: MonthS
     if (item.type === 'savings_deposit') { spending += item.amount; savingsIn += item.amount }
     if (item.type === 'savings_expense') savingsOut += item.amount
     if (item.type === 'debt_in') {
-      if (item.savingsSource) savingsIn += item.amount
+      if (item.debtFund) debtFundIn += item.amount
+      else if (item.savingsSource) savingsIn += item.amount
       else income += item.amount
     }
     if (item.type === 'debt_out') {
-      if (item.savingsSource) savingsOut += item.amount
+      if (item.debtFund) debtFundOut += item.amount
+      else if (item.savingsSource) savingsOut += item.amount
       else spending += item.amount
     }
-    if (![income, spending, savingsIn, savingsOut].every(Number.isSafeInteger)) return false
+    if (item.type === 'debt_transfer') {
+      debtFundOut += item.amount
+      if (item.savingsSource) savingsIn += item.amount
+      else income += item.amount
+    }
+    if (![income, spending, savingsIn, savingsOut, debtFundIn, debtFundOut].every(Number.isSafeInteger)) return false
   }
   // Every accepted ledger must also be closable later, without importing a latent overflow.
   const closed = new Set(sweeps.map(sweep => sweep.periodKey))

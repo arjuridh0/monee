@@ -16,13 +16,71 @@
   .history-summary .ui-card:last-child { grid-column:1 / -1; }
   .history-summary strong { font-size:clamp(12px,3.2vw,14px); }
 }
-.history-filters { border: 1px solid var(--border-hair); border-radius: var(--r-card); background: var(--surface); }
-.history-filters summary { min-height: 48px; display: flex; align-items: center; padding: 12px 16px; color: var(--accent-ink); font-size: 14px; font-weight: 800; cursor: pointer; }
-.history-filters summary { gap:10px; list-style:none; }
-.history-filters summary::-webkit-details-marker { display:none; }
-.history-filters summary > span:first-of-type { flex:1; }
-.history-filters summary > svg:last-child { transition:transform 160ms ease; }
-.history-filters[open] summary > svg:last-child { transform:rotate(180deg); }
+
+.history-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.history-search-icon {
+  position: absolute;
+  left: 14px;
+  color: var(--text-secondary);
+  pointer-events: none;
+}
+.history-search input {
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 44px 10px 40px;
+  border: 1px solid var(--border-soft);
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--text-primary);
+  font-size: 14px;
+}
+.history-search-clear {
+  position: absolute;
+  right: 2px;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.history-filters,
+.history-analytics {
+  border: 1px solid var(--border-hair);
+  border-radius: var(--r-card);
+  background: var(--surface);
+}
+.history-filters summary,
+.history-analytics summary {
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  color: var(--accent-ink);
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+  list-style: none;
+}
+.history-filters summary::-webkit-details-marker,
+.history-analytics summary::-webkit-details-marker { display: none; }
+.history-filters summary > span:first-of-type,
+.history-analytics summary > span:first-of-type { flex: 1; }
+.history-filters summary > svg:last-child,
+.history-analytics summary > svg:last-child { transition: transform 160ms ease; }
+.history-filters[open] summary > svg:last-child,
+.history-analytics[open] summary > svg:last-child { transform: rotate(180deg); }
+.history-analytics-body { padding: 0 16px 16px; display: grid; gap: 10px; }
+.history-analytics-body > p { font-size: 12.5px; color: var(--text-secondary); }
 .history-filter-count { display:grid; place-items:center; min-width:24px; height:24px; padding-inline:6px; border-radius:8px; background:var(--accent-soft); color:var(--accent-ink); font-size:12px; }
 .history-date-range { grid-column:1 / -1; min-width:0; margin:4px 0 2px; padding:0 0 16px; border:0; border-bottom:1px solid var(--border-hair); }
 .history-date-range legend { margin-bottom:10px; padding:0; font-size:13px; font-weight:700; }
@@ -34,11 +92,14 @@
 .history-date-fields .date-field[data-open='true'] { grid-column:1 / -1; }
 .history-date-hint { margin:12px 0 0; color:var(--text-secondary); font-size:12px; line-height:1.5; }
 @media (max-width:767px) { .history-date-fields { grid-template-columns:minmax(0,1fr); } }
-@media (prefers-reduced-motion:reduce) { .history-filters summary > svg:last-child { transition:none; } }
+@media (prefers-reduced-motion:reduce) {
+  .history-filters summary > svg:last-child,
+  .history-analytics summary > svg:last-child { transition:none; }
+}
 .history-filter-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 0 16px 16px; }
 .history-filter-grid > label { display: grid; align-content: start; gap: 8px; min-width: 0; font-size: 13px; font-weight: 800; }
 .history-filter-grid select { min-width: 0; width: 100%; min-height: 52px; padding: 10px; border: 1px solid var(--border-hair); border-radius: var(--r-input); background: var(--surface-2); color: var(--text-primary); }
-.history-filter-grid .ui-button { align-self: end; min-height: 48px; padding: 8px; }
+.history-filter-grid .ui-button { align-self: end; min-height: 48px; padding: 8px; grid-column: 1 / -1; }
 .history-list { display: grid; gap: 20px; }
 .history-day { display: grid; gap: 8px; }
 .history-day > header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }

@@ -94,6 +94,31 @@ describe('balance (v2)', () => {
     expect(r.balance).toBe(1_000_000)
   })
 
+  it('debt_out dari Dana Utama menurunkan dana bersih bulanan (allocatable) dan saldo riil', () => {
+    const r = calcBalance([
+      tx('income', 1_000_000),
+      tx('debt_out', 200_000, { debtId: 'd1' }),
+    ])
+    expect(r.totalIncome).toBe(1_000_000)
+    expect(r.totalDebtOut).toBe(200_000)
+    expect(r.allocatable).toBe(800_000)
+    expect(r.balance).toBe(800_000)
+  })
+
+  it('debt_transfer ke Dana Utama menambah dana bersih & saldo, sedangkan Kas Hutang / Tabungan tidak menyentuh saldo utama', () => {
+    const r = calcBalance([
+      tx('income', 1_000_000),
+      tx('debt_in', 300_000, { debtId: 'd1', debtFund: true }),
+      tx('debt_out', 100_000, { debtId: 'd2', debtFund: true }),
+      tx('debt_transfer', 150_000),
+      tx('debt_transfer', 50_000, { savingsSource: 'sisa' }),
+    ])
+    expect(r.totalDebtIn).toBe(150_000)
+    expect(r.totalDebtOut).toBe(0)
+    expect(r.allocatable).toBe(1_150_000)
+    expect(r.balance).toBe(1_150_000)
+  })
+
   it('transaksi deleted diabaikan', () => {
     const r = calcBalance([
       tx('income', 1_000_000),

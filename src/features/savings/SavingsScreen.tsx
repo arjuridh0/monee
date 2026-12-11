@@ -40,14 +40,17 @@ export function SavingsScreen() {
     setParams(tab === 'hutang' ? { tab: 'hutang' } : {}, { replace: true })
   }
 
-  const hasActivity = sweeps.length > 0 || transactions.some(tx => !tx.deleted && (tx.type === 'savings_deposit' || tx.type === 'savings_expense'))
+  const hasActivity = sweeps.length > 0 || transactions.some(tx => !tx.deleted && (
+    tx.type === 'savings_deposit' || tx.type === 'savings_expense'
+    || (tx.type === 'debt_transfer' && Boolean(tx.savingsSource))
+  ))
   const locked = snapshot?.locked ?? false
   const activeDebtsCount = (snapshot?.debts.activePayableCount ?? 0) + (snapshot?.debts.activeReceivableCount ?? 0)
 
   return <section className="savings-screen">
     <header className="savings-header">
       <h1>Tabungan</h1>
-      <p>{activeTab === 'hutang' ? 'Catat hutang, piutang, dan cicilanmu' : 'Setoran, penggunaan, dan tujuanmu'}</p>
+      <p>{activeTab === 'hutang' ? 'Kas Hutang, batas aman, dan catatan cicilanmu' : 'Setoran, dana sisa periode, dan tujuan impianmu'}</p>
     </header>
 
     <RubberSegment
@@ -77,7 +80,7 @@ export function SavingsScreen() {
           <section aria-label="Total tabungan">
             <Card className="savings-hero"><div><p>Total tabungan</p>
               <strong className="font-tabular">{rupiah(snapshot?.savings.totalSavings ?? 0)}</strong>
-              <span>Gabungan Sisa dan Dari Allocation</span></div>{hasActivity
+              <span>Gabungan Tabungan Sisa dan Dari Allocation</span></div>{hasActivity
                 ? <MascotCanvas mascotId={mascotId} state="happy" size={80} />
                 : <PiggyBank size={40} aria-hidden="true" />}
             </Card>
@@ -90,7 +93,7 @@ export function SavingsScreen() {
           </section>}
           {locked && <p className="savings-hint" role="status">Periode ini sudah ditutup. Setoran dan pemakaian tersedia kembali pada periode berjalan.</p>}
           <section aria-label="Kompartemen Sisa">
-            <Card className="savings-pocket"><header><div><h2>Sisa</h2><p>Saldo akhir periode yang sudah ditutup</p></div></header>
+            <Card className="savings-pocket"><header><div><h2>Sisa</h2><p>Otomatis terkumpul dari sisa saldo setiap akhir periode</p></div></header>
               <strong className="savings-pocket-amount font-tabular">{rupiah(snapshot?.savings.sisaBalance ?? 0)}</strong>
               <Button variant="secondary" disabled={locked || (snapshot?.savings.sisaBalance ?? 0) <= 0} onClick={() => setSpending('sisa')}>Pakai Sisa</Button>
               <section className="savings-sweeps" aria-label="Sisa dari periode sebelumnya"><h3>Sisa dari periode sebelumnya</h3>
@@ -101,7 +104,7 @@ export function SavingsScreen() {
             </Card>
           </section>
           <section aria-label="Kompartemen Allocation"><Card className="savings-pocket">
-            <header><h2>Dari Allocation</h2><p>Setoranmu untuk rencana dan tujuan</p></header>
+            <header><div><h2>Dari Allocation</h2><p>Tabungan rencana yang kamu sisihkan untuk tujuan impian</p></div></header>
             <strong className="savings-pocket-amount font-tabular">{rupiah(snapshot?.savings.allocationBalance ?? 0)}</strong>
             <div className="savings-actions"><Button disabled={locked} onClick={() => setDepositing(true)}>Setor ke Allocation</Button>
               <Button variant="secondary" disabled={locked || (snapshot?.savings.allocationBalance ?? 0) <= 0} onClick={() => setSpending('allocation')}>Pakai Allocation</Button></div>

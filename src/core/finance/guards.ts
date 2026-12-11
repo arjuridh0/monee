@@ -17,6 +17,7 @@ export type ValidationCode =
   | 'ERR_KOMPARTEMEN_KURANG'
   | 'ERR_PERIODE_TERKUNCI'
   | 'ERR_GOAL_BELUM_CUKUP'
+  | 'ERR_BUCKET_TERLINDUNGI'
 
 export type ValidationResult =
   | { ok: true }
@@ -28,6 +29,8 @@ export interface GuardContext {
   periodTxs: Transaction[]
   /** Saldo kompartemen sebelum tx ini */
   savings: SavingsBalances
+  /** Saldo Kas Hutang sebelum tx ini (opsional) */
+  debtFundBalance?: number
   /** true kalau periode tanggal tx sudah disweep */
   locked: boolean
 }
@@ -73,6 +76,17 @@ export function validateTransaction(tx: Transaction, ctx: GuardContext): Validat
   }
 
   if (tx.type === 'income' || tx.type === 'debt_in') return OK
+
+  if (tx.type === 'debt_transfer' || (tx.type === 'debt_out' && tx.debtFund)) {
+    const kas = ctx.debtFundBalance ?? 0
+    if (tx.amount > kas) {
+      return fail(
+        'ERR_KOMPARTEMEN_KURANG',
+        `Saldo Kas Hutang tinggal ${rupiah(Math.max(0, kas))}.`,
+      )
+    }
+    return OK
+  }
 
   if (tx.type === 'savings_expense' || (tx.type === 'debt_out' && tx.savingsSource)) {
     if (tx.savingsSource !== 'sisa' && tx.savingsSource !== 'allocation') {

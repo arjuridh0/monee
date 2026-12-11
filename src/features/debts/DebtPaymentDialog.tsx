@@ -3,10 +3,20 @@ import { Button, TextField, Toggle } from '@/components/ui/controls'
 import { DateField } from '@/components/ui/DateField'
 import { Dialog } from '@/components/ui/Dialog'
 import { InlineError } from '@/components/ui/feedback'
+import { EMPTY_DEBT_CAPACITY } from '@/core/finance/debts'
 import { getToday } from '@/core/finance/period'
 import type { DebtProgress, DebtSource } from '@/core/finance/types'
 import { useRupiah } from '@/hooks/useRupiah'
 import { useMoneeStore } from '@/store'
+import { DebtSourcePicker } from './DebtSourcePicker'
+import { buildAutoSplits, parseSplitRecord } from './source-helpers'
+
+const EMPTY_SPLITS: Record<DebtSource, string> = {
+  debt_fund: '',
+  main: '',
+  sisa: '',
+  allocation: '',
+}
 
 export function DebtPaymentDialog({
   item,
@@ -24,18 +34,24 @@ export function DebtPaymentDialog({
 
   const { debt, remainingAmount } = item
   const isPayable = debt.direction === 'payable'
+  const capacity = snapshot?.debts.capacity ?? EMPTY_DEBT_CAPACITY
+
+  const defaultSource: DebtSource = isPayable
+    ? (capacity.debtFundBalance > 0 ? 'debt_fund' : (debt.source ?? 'main'))
+    : 'debt_fund'
 
   const [amount, setAmount] = useState(String(remainingAmount))
   const [date, setDate] = useState(getToday())
   const [note, setNote] = useState('')
   const [affectBalance, setAffectBalance] = useState(true)
-  const [source, setSource] = useState<DebtSource>(debt.source ?? 'main')
+  const [source, setSource] = useState<DebtSource>(defaultSource)
+  const [multiMode, setMultiMode] = useState(false)
+  const [splitAmounts, setSplitAmounts] = useState<Record<DebtSource, string>>(EMPTY_SPLITS)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
-  const mainBalance = snapshot?.balance.balance ?? 0
-  const sisaBalance = snapshot?.savings.sisaBalance ?? 0
-  const allocBalance = snapshot?.savings.allocationBalance ?? 0
+  const parsedAmount = Number(amount)
+  const validAmount = Number.isSafeInteger(parsedAmount) && parsedAmount > 0 ? parsedAmount : 0
 
   const quickPresets = [
     { label: '25%', value: Math.max(1, Math.round(remainingAmount * 0.25)) },
@@ -43,30 +59,48 @@ export function DebtPaymentDialog({
     { label: 'Lunas', value: remainingAmount },
   ]
 
+  function handleMultiModeChange(next: boolean) {
+    setMultiMode(next)
+    setError('')
+    if (next && validAmount > 0) {
+      setSplitAmounts(buildAutoSplits(validAmount, capacity))
+    }
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (busy) return
-    const parsed = Number(amount)
-    if (!Number.isSafeInteger(parsed) || parsed <= 0) {
+    if (!validAmount) {
       setError('Nominal pembayaran harus lebih dari 0.')
       return
     }
-    if (parsed > remainingAmount) {
+    if (validAmount > remainingAmount) {
       setError(`Maksimal ${rupiah(remainingAmount)} sesuai sisa yang belum lunas.`)
       return
     }
+
+    let splits = undefined
+    if (affectBalance && isPayable && multiMode) {
+      splits = parseSplitRecord(splitAmounts)
+      const splitSum = splits.reduce((sum, leg) => sum + leg.amount, 0)
+      if (splits.length === 0 || splitSum !== validAmount) {
+        setError('Total gabungan sumber dana harus sama persis dengan nominal.')
+        return
+      }
+    }
+
     setBusy(true)
     setError('')
     try {
       await recordDebtPayment({
         debtId: debt.id,
-        amount: parsed,
+        amount: validAmount,
         date,
         ...(note.trim() ? { note: note.trim() } : {}),
         affectBalance,
-        ...(affectBalance ? { source } : {}),
+        ...(affectBalance ? (splits ? { splits } : { source }) : {}),
       })
-      const isFull = parsed === remainingAmount
+      const isFull = validAmount === remainingAmount
       onSaved?.(
         isFull
           ? (isPayable ? `Hutang ke ${debt.personName} lunas!` : `Piutang dari ${debt.personName} lunas!`)
@@ -110,7 +144,11 @@ export function DebtPaymentDialog({
               type="button"
               className={`debt-quick-chip${Number(amount) === preset.value ? ' is-active' : ''}`}
               disabled={busy}
-              onClick={() => { setAmount(String(preset.value)); setError('') }}
+              onClick={() => {
+                setAmount(String(preset.value))
+                if (multiMode && isPayable) setSplitAmounts(buildAutoSplits(preset.value, capacity))
+                setError('')
+              }}
             >
               {preset.label} · {rupiah(preset.value)}
             </button>
@@ -149,47 +187,39 @@ export function DebtPaymentDialog({
 
         <div className="debt-balance-box">
           <Toggle
-            label={isPayable ? 'Potong dari saldo sekarang' : 'Masukkan ke saldo sekarang'}
+            label={isPayable ? 'Potong dari saldo sekarang' : 'Masukkan ke saldo / Kas Hutang'}
             checked={affectBalance}
             disabled={busy}
             onChange={checked => { setAffectBalance(checked); setError('') }}
           />
+          <small className="debt-balance-box__desc">
+            {affectBalance
+              ? isPayable
+                ? 'Pilih sumber dana pembayaran atau gabungkan beberapa sumber jika satu saldo belum cukup.'
+                : 'Default masuk ke Kas Hutang agar jatah belanja bulan ini tetap rapi — bisa dialokasikan kapan saja.'
+              : 'Hanya mengurangi sisa catatan hutang/piutang tanpa mengubah saldo.'}
+          </small>
+
           {affectBalance && (
-            <div className="debt-source-grid" role="radiogroup" aria-label="Sumber atau tujuan dana">
-              <button
-                type="button"
-                role="radio"
-                aria-checked={source === 'main'}
-                className={`debt-source-chip${source === 'main' ? ' is-active' : ''}`}
-                disabled={busy}
-                onClick={() => setSource('main')}
-              >
-                <strong>Saldo utama</strong>
-                <span className="font-tabular">{rupiah(mainBalance)}</span>
-              </button>
-              <button
-                type="button"
-                role="radio"
-                aria-checked={source === 'sisa'}
-                className={`debt-source-chip${source === 'sisa' ? ' is-active' : ''}`}
-                disabled={busy}
-                onClick={() => setSource('sisa')}
-              >
-                <strong>Tabungan Sisa</strong>
-                <span className="font-tabular">{rupiah(sisaBalance)}</span>
-              </button>
-              <button
-                type="button"
-                role="radio"
-                aria-checked={source === 'allocation'}
-                className={`debt-source-chip${source === 'allocation' ? ' is-active' : ''}`}
-                disabled={busy}
-                onClick={() => setSource('allocation')}
-              >
-                <strong>Allocation</strong>
-                <span className="font-tabular">{rupiah(allocBalance)}</span>
-              </button>
-            </div>
+            <DebtSourcePicker
+              mode={isPayable ? 'outflow' : 'inflow'}
+              totalAmount={validAmount}
+              capacity={capacity}
+              multiMode={multiMode}
+              onMultiModeChange={handleMultiModeChange}
+              source={source}
+              onSourceChange={next => { setSource(next); setError('') }}
+              splitAmounts={splitAmounts}
+              onSplitAmountChange={(src, val) => {
+                setSplitAmounts(prev => ({ ...prev, [src]: val }))
+                setError('')
+              }}
+              onAutoFill={() => {
+                setSplitAmounts(buildAutoSplits(validAmount, capacity))
+                setError('')
+              }}
+              disabled={busy}
+            />
           )}
         </div>
 

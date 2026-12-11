@@ -4,7 +4,7 @@ import type { Bucket, Category, Transaction } from './types'
 export function defaultCategoryId(categories: Category[], type: Transaction['type'], previous?: string): string {
   if (type === 'savings_deposit') return 'cat-tabungan'
   if (type === 'iuran') return 'cat-iuran'
-  const categoryType = type === 'income' || type === 'debt_in' ? 'income' : 'expense'
+  const categoryType = type === 'income' || type === 'debt_in' || type === 'debt_transfer' ? 'income' : 'expense'
   const available = categories.filter(item => item.type === categoryType
     && item.id !== 'cat-tabungan' && item.id !== 'cat-iuran')
   return available.find(item => item.id === previous)?.id
@@ -20,16 +20,24 @@ export function transactionPresentation(transaction: Transaction, buckets: Bucke
   const iuran = transaction.type === 'iuran'
   const debtIn = transaction.type === 'debt_in'
   const debtOut = transaction.type === 'debt_out'
+  const debtTransfer = transaction.type === 'debt_transfer'
+  if (debtTransfer) {
+    return {
+      name: transaction.savingsSource ? 'Pindah Kas Hutang → Tabungan' : 'Pindah Kas Hutang → Dana Utama',
+      icon: 'wallet',
+      color: '#DCEEE0',
+    }
+  }
   if (debtIn) {
     return {
-      name: 'Hutang / Piutang Masuk',
+      name: transaction.debtFund ? 'Masuk Kas Hutang' : 'Hutang / Piutang Masuk',
       icon: 'hand-heart',
       color: '#DCEEE0',
     }
   }
   if (debtOut) {
     return {
-      name: 'Hutang / Piutang Keluar',
+      name: transaction.debtFund ? 'Keluar dari Kas Hutang' : 'Hutang / Piutang Keluar',
       icon: 'receipt',
       color: '#FBE3CE',
     }

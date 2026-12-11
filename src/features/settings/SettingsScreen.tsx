@@ -68,45 +68,45 @@ export function SettingsScreen() {
       onClick={() => setSheet('name')}>
       <span className="settings-avatar" aria-hidden="true"><User size={29} /></span>
       <span className="settings-profile-copy"><strong>{profile.name}</strong>
-        <small>Akun Monee · sinkron lintas perangkat</small></span>
+        <small>Akun Monee · ketuk untuk ubah nama panggilan</small></span>
       <span className="settings-chevron" aria-hidden="true"><ChevronRight size={16} /></span>
     </button>
 
-    <SettingsGroup title="Profil">
-      <SettingRow icon={User} tone="accent" label="Nama" value={profile.name} onClick={() => setSheet('name')} />
-      <SettingRow icon={Sparkles} tone="violet" label="Maskot & Tema" value={mascotName} onClick={() => setSheet('mascot')} />
+    <SettingsGroup title="Profil & Tampilan">
+      <SettingRow icon={User} tone="accent" label="Nama" description="Nama sapaan di halaman Beranda" value={profile.name} onClick={() => setSheet('name')} />
+      <SettingRow icon={Sparkles} tone="violet" label="Maskot & Tema" description="Pilih teman maskot dan nuansa warna" value={mascotName} onClick={() => setSheet('mascot')} />
     </SettingsGroup>
 
     <SettingsGroup title="Uang & Bucket">
-      <SettingRow icon={ChartPie} tone="green" label="Bucket & Alokasi" value={`${buckets.length} bucket · ikon & jatah`}
+      <SettingRow icon={ChartPie} tone="green" label="Bucket & Alokasi" description="Atur nama, ikon, warna, dan persen jatah bulanan" value={`${buckets.length} bucket`}
         onClick={() => setSheet('buckets')} />
-      <SettingRow icon={Banknote} tone="gold" label={iuranName} value="Nama & ikon" onClick={() => setSheet('iuran')} />
-      <SettingRow icon={Repeat} tone="gold" label="Awal Periode" value={`Tanggal ${profile.periodChanges?.slice(-1)[0]?.startDay ?? profile.periodStartDay}`}
+      <SettingRow icon={Banknote} tone="gold" label={iuranName} description="Tagihan tetap yang dipotong sebelum pembagian bucket" value="Nama & ikon" onClick={() => setSheet('iuran')} />
+      <SettingRow icon={Repeat} tone="gold" label="Awal Periode" description="Tanggal mulai siklus hitungan bulananmu" value={`Tanggal ${profile.periodChanges?.slice(-1)[0]?.startDay ?? profile.periodStartDay}`}
         onClick={() => setSheet('period')} />
-      <SettingRow icon={Repeat} tone="green" label="Pemasukan Rutin" value={`${recurringIncomes.length} template`}
+      <SettingRow icon={Repeat} tone="green" label="Pemasukan Rutin" description="Template gaji yang diingatkan tiap awal periode" value={`${recurringIncomes.length} template`}
         onClick={() => setSheet('recurring')} />
-      <SettingRow icon={Banknote} tone="brown" label="Format Rupiah" value={formatRupiah(20_000, format)}
+      <SettingRow icon={Banknote} tone="brown" label="Format Rupiah" description="Gaya penulisan nominal di seluruh layar" value={formatRupiah(20_000, format)}
         onClick={() => setSheet('currency')} />
     </SettingsGroup>
 
     <SettingsGroup title="Keamanan">
-      {pinAuth && <SettingRow icon={Lock} tone="accent" label="Ganti PIN akun" value="Berlaku di semua perangkat" onClick={() => setSheet('account-pin')} />}
-      <SettingRow icon={Lock} tone="accent" label={profile.pinHash ? (pinAuth ? 'Ganti kunci perangkat' : 'Ganti PIN') : 'Atur PIN perangkat'} value={profile.pinHash ? '6 digit' : 'Opsional · belum aktif'} onClick={() => setSheet('pin')} />
-      <SettingRow icon={ScanFace} tone="violet" label="Buka dengan sidik jari" value="Belum aktif" disabled />
+      {pinAuth && <SettingRow icon={Lock} tone="accent" label="Ganti PIN akun" description="PIN utama untuk masuk di semua perangkat" value="Akun" onClick={() => setSheet('account-pin')} />}
+      <SettingRow icon={Lock} tone="accent" label={profile.pinHash ? (pinAuth ? 'Ganti kunci perangkat' : 'Ganti PIN') : 'Atur PIN perangkat'} description="Kunci layar lokal khusus di perangkat ini" value={profile.pinHash ? '6 digit' : 'Opsional'} onClick={() => setSheet('pin')} />
+      <SettingRow icon={ScanFace} tone="violet" label="Buka dengan sidik jari" description="Segera tersedia di pembaruan berikutnya" value="Belum aktif" disabled />
     </SettingsGroup>
 
     <AccountSettings />
 
     <SettingsGroup title="Data & Backup">
-      <SettingRow icon={Download} tone="green" label="Data lama di browser ini" value="Impor opsional" onClick={() => setSheet('legacy')} />
-      <SettingRow icon={Download} tone="green" label="Export Backup" value="JSON" onClick={() => setSheet('backup-export')} />
-      <SettingRow icon={Upload} tone="brown" label="Import Backup" value="JSON" onClick={() => setSheet('backup-import')} />
-      <SettingRow icon={Mic} tone="accent" label="Layanan suara" value="Dikelola Monee" onClick={() => setSheet('voice')} />
+      <SettingRow icon={Download} tone="green" label="Data lama di browser ini" description="Pindahkan catatan lama sebelum masuk akun" value="Impor" onClick={() => setSheet('legacy')} />
+      <SettingRow icon={Download} tone="green" label="Export Backup" description="Unduh salinan aman seluruh datamu" value="JSON" onClick={() => setSheet('backup-export')} />
+      <SettingRow icon={Upload} tone="brown" label="Import Backup" description="Pulihkan data dari file backup Monee" value="JSON" onClick={() => setSheet('backup-import')} />
+      <SettingRow icon={Mic} tone="accent" label="Layanan suara" description="Pengaturan input transaksi dengan suara" value="Dikelola Monee" onClick={() => setSheet('voice')} />
     </SettingsGroup>
 
     <SettingsGroup title="Lainnya">
-      <SettingRow icon={Info} tone="peach" label="Tentang Monee" value={`v${APP_VERSION}`} onClick={() => setSheet('about')} />
-      <SettingRow icon={TriangleAlert} tone="danger" label="Hapus Semua Data" value="Akun & semua perangkat" onClick={() => setSheet('delete-all')} />
+      <SettingRow icon={Info} tone="peach" label="Tentang Monee" description="Versi aplikasi dan informasi penyimpanan" value={`v${APP_VERSION}`} onClick={() => setSheet('about')} />
+      <SettingRow icon={TriangleAlert} tone="danger" label="Hapus Semua Data" description="Reset permanen seluruh transaksi & bucket" value="Hati-hati" onClick={() => setSheet('delete-all')} />
     </SettingsGroup>
 
     <PwaControls />
@@ -313,12 +313,15 @@ function SettingsGroup({ title, children }: { title: string; children: React.Rea
   return <section className="settings-group"><h2>{title}</h2><div className="settings-card">{children}</div></section>
 }
 
-function SettingRow({ icon: Icon, label, value, tone, onClick, disabled = false }: {
-  icon: LucideIcon; label: string; value: string; tone: Tone; onClick?: () => void; disabled?: boolean
+function SettingRow({ icon: Icon, label, description, value, tone, onClick, disabled = false }: {
+  icon: LucideIcon; label: string; description?: string; value: string; tone: Tone; onClick?: () => void; disabled?: boolean
 }) {
   return <button type="button" className="settings-row" onClick={onClick} disabled={disabled}>
     <span className={`settings-tile settings-tile--${tone}`} aria-hidden="true"><Icon size={17} /></span>
-    <span className="settings-row-label">{label}</span>
+    <span className="settings-row-copy">
+      <span className="settings-row-label">{label}</span>
+      {description && <small className="settings-row-desc">{description}</small>}
+    </span>
     <span className="settings-row-value">{value}</span>
     <ChevronRight className="settings-row-chevron" size={16} aria-hidden="true" />
   </button>

@@ -3,7 +3,7 @@
 import { matchPath, NavLink, useLocation } from 'react-router-dom'
 import { useEffect, useRef } from 'react'
 import { motion } from 'framer-motion'
-import { BarChart3, Home, Mic, PiggyBank, Settings } from 'lucide-react'
+import { BarChart3, Home, Mic, Settings, Wallet } from 'lucide-react'
 import { ROUTES } from '@/app/routes'
 import { REDUCED_MOTION_QUERY, useMediaQuery } from './useMediaQuery'
 import '@/app/shell.css'
@@ -12,7 +12,7 @@ import { Brand } from '@/components/ui/Brand'
 const ITEMS = [
   { to: ROUTES.home, label: 'Home', icon: Home },
   { to: ROUTES.history, label: 'Riwayat', icon: BarChart3 },
-  { to: ROUTES.savings, label: 'Kantong', icon: PiggyBank },
+  { to: ROUTES.savings, label: 'Kantong', icon: Wallet },
   { to: ROUTES.settings, label: 'Atur', icon: Settings },
 ] as const
 

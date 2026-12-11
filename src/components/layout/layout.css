@@ -12,7 +12,7 @@
 .analytics-total { display: block; color: var(--accent-ink); font: 800 26px/1.2 var(--font-display); margin-bottom: 8px; }
 .analytics-insight { display: flex; align-items: start; gap: 8px; padding: 16px; border-radius: var(--r-input); background: var(--accent-soft); color: var(--accent-ink); }
 .app-main:focus { outline: none; }
-.app-shell.app-shell--guest { padding-inline-start: 0; }
+.app-shell.app-shell--guest { padding-inline-start: 0; overflow-x: clip; }
 .app-shell--guest .app-workspace { padding-bottom: max(24px, env(safe-area-inset-bottom)); }
 .app-analytics { display: none; min-width: 0; }
 .skip-link {

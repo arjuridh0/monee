@@ -1,4 +1,4 @@
-.onboarding { width: 100%; padding-bottom: max(24px, env(safe-area-inset-bottom)); isolation: isolate; overflow-x: clip; }
+.onboarding { width: 100%; padding-bottom: max(24px, env(safe-area-inset-bottom)); isolation: isolate; }
 .onboarding-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 28px; }
 .onboarding-brand { display: inline-flex; align-items: center; gap: 8px; color: var(--accent-ink); font: 800 26px/1 var(--font-display); }
 .onboarding-private { display: flex; align-items: center; gap: 6px; color: var(--text-accessible); font-size: 11px; font-weight: 700; }

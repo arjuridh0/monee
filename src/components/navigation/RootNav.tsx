@@ -12,7 +12,7 @@ import { Brand } from '@/components/ui/Brand'
 const ITEMS = [
   { to: ROUTES.home, label: 'Home', icon: Home },
   { to: ROUTES.history, label: 'Riwayat', icon: BarChart3 },
-  { to: ROUTES.savings, label: 'Tabungan', icon: PiggyBank },
+  { to: ROUTES.savings, label: 'Kantong', icon: PiggyBank },
   { to: ROUTES.settings, label: 'Atur', icon: Settings },
 ] as const
 

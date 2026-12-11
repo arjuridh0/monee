@@ -78,9 +78,9 @@ describe('savings page', () => {
   })
   it('shows the total derived from both compartments on the savings root tab', async () => {
     await prepare()
-    expect(screen.getByRole('heading', { level: 1, name: 'Tabungan' })).toBeVisible()
+    expect(screen.getByRole('heading', { level: 1, name: 'Kantong' })).toBeVisible()
     expect(screen.getByRole('region', { name: 'Total tabungan' })).toHaveTextContent('Rp450.000')
-    expect(within(screen.getByRole('navigation', { name: 'Navigasi utama' })).getByRole('link', { name: 'Tabungan' })).toHaveAttribute('aria-current', 'page')
+    expect(within(screen.getByRole('navigation', { name: 'Navigasi utama' })).getByRole('link', { name: 'Kantong' })).toHaveAttribute('aria-current', 'page')
   })
   it('shows Sisa after spending and the original sweep amount as its own ledger record', async () => {
     await prepare()

@@ -68,7 +68,7 @@ function DebtShortcutButton({ onClose }: { onClose: () => void }) {
   const navigate = useNavigate()
   return (
     <Button variant="secondary" onClick={() => { onClose(); navigate('/tabungan?tab=hutang') }}>
-      Kelola di Tabungan → Hutang
+      Kelola di Kantong → Hutang
     </Button>
   )
 }

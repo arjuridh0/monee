@@ -205,7 +205,7 @@ try {
     await page.reload(); await unlock(page); assert.equal((await dbRows(page, 'monthSweeps')).length, 1)
   }, { txs: [income, lunch, deposit] }))
   await scenario(6, 'Setor memenuhi goal lalu Gunakan tanpa mengurangi saldo periode lagi', () => fixture(async page => {
-    await go(page, 'Tabungan'); await page.getByRole('button', { name: 'Tambah tujuan', exact: true }).click()
+    await go(page, 'Kantong'); await page.getByRole('button', { name: 'Tambah tujuan', exact: true }).click()
     await page.getByLabel('Nama tujuan', { exact: true }).fill('Kamera')
     await page.getByLabel('Target (Rp)', { exact: true }).fill('50000')
     await page.getByRole('button', { name: 'Simpan tujuan' }).click(); await settled(page)
@@ -288,7 +288,7 @@ try {
     assert.ok(indicatorDuration <= 0.001, 'Reduced motion must disable highlight translation')
   }))
   await scenario(11, 'Navigasi root di empat tab, tidak aksesibel dalam modal/onboarding/lock', () => fixture(async page => {
-    for (const tab of ['Home', 'Riwayat', 'Tabungan', 'Atur']) { await go(page, tab); assert.equal(await page.getByRole('navigation').count(), 1) }
+    for (const tab of ['Home', 'Riwayat', 'Kantong', 'Atur']) { await go(page, tab); assert.equal(await page.getByRole('navigation').count(), 1) }
     await page.getByRole('button', { name: 'Tambah transaksi', exact: true }).click(); await page.getByRole('button', { name: 'Ketik manual', exact: true }).click()
     const addDialog = page.getByRole('dialog', { name: 'Tambah transaksi' })
     await addDialog.waitFor()
@@ -316,8 +316,8 @@ try {
       await go(page, 'Atur')
       await page.evaluate(() => window.scrollTo({ top: 450, behavior: 'instant' }))
       await page.waitForFunction(() => scrollY >= 400)
-      await go(page, 'Tabungan')
-      for (const target of ['Atur', 'Tabungan']) {
+      await go(page, 'Kantong')
+      for (const target of ['Atur', 'Kantong']) {
         await page.evaluate(() => {
           window.__navSamples = []
           window.__navSamplingDone = false
@@ -347,7 +347,7 @@ try {
         report.navigationMotion ??= []
         report.navigationMotion.push({ width, target, frames: samples.length, escapedFrames: escaped.length })
       }
-      for (const name of ['Atur', 'Tabungan', 'Atur', 'Tabungan', 'Atur']) await page.getByRole('link', { name, exact: true }).click()
+      for (const name of ['Atur', 'Kantong', 'Atur', 'Kantong', 'Atur']) await page.getByRole('link', { name, exact: true }).click()
       await page.getByRole('heading', { level: 1, name: 'Atur', exact: true }).waitFor()
       await page.waitForTimeout(250)
       assert.equal(await page.locator('.nav-active-pill').count(), 1)
@@ -452,7 +452,7 @@ try {
     assert.match(await detail.innerText(), /ditutup/)
   }, { txs: [income, lunch] }))
   await scenario(21, 'Pengeluaran Allocation menyebabkan goal regress dan tidak dapat digunakan', () => fixture(async page => {
-    await go(page, 'Tabungan')
+    await go(page, 'Kantong')
     assert.equal(await page.getByRole('button', { name: 'Gunakan tujuan Kamera' }).isEnabled(), true)
     await page.getByRole('button', { name: 'Pakai Allocation', exact: true }).click()
     await page.getByLabel('Nominal (Rp)', { exact: true }).fill('100000')
@@ -616,7 +616,7 @@ try {
         await page.keyboard.press('Escape')
         await page.locator('.history-filters > summary').click()
       }
-      for (const tab of ['Home', 'Tabungan', 'Atur']) for (const width of [375, 1440]) {
+      for (const tab of ['Home', 'Kantong', 'Atur']) for (const width of [375, 1440]) {
         await page.setViewportSize({ width, height: 900 }); await go(page, tab); await page.waitForTimeout(180)
 
         const audit = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()

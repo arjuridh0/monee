@@ -88,6 +88,9 @@ export function DateField({ label, value, onChange, min, max, disabled = false, 
       }
     }
     reveal()
+    const rafId = window.requestAnimationFrame(() => {
+      if (activeEffect) clampToDialog()
+    })
     window.addEventListener('resize', clampToDialog)
     let observer: ResizeObserver | undefined
     if (typeof ResizeObserver !== 'undefined' && panel.current) {
@@ -95,12 +98,21 @@ export function DateField({ label, value, onChange, min, max, disabled = false, 
         if (activeEffect) clampToDialog()
       })
       observer.observe(panel.current)
+      const dialog = panel.current.closest('dialog')
+      if (dialog) {
+        observer.observe(dialog)
+        const header = dialog.querySelector('.ui-dialog-header')
+        const footer = dialog.querySelector('.ui-dialog-footer')
+        if (header) observer.observe(header)
+        if (footer) observer.observe(footer)
+      }
     }
     void document.fonts?.ready.then(() => {
       if (activeEffect) clampToDialog()
     })
     return () => {
       activeEffect = false
+      window.cancelAnimationFrame(rafId)
       window.removeEventListener('resize', clampToDialog)
       observer?.disconnect()
     }

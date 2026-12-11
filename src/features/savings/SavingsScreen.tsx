@@ -49,7 +49,7 @@ export function SavingsScreen() {
 
   return <section className="savings-screen">
     <header className="savings-header">
-      <h1>Tabungan</h1>
+      <h1>Kantong</h1>
       <p>{activeTab === 'hutang' ? 'Kas Hutang, batas aman, dan catatan cicilanmu' : 'Setoran, dana sisa periode, dan tujuan impianmu'}</p>
     </header>
 

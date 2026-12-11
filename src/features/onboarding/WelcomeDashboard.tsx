@@ -100,12 +100,12 @@ function RecentTransaction({ transaction, buckets, categories }: {
 function SavingsPockets({ snapshot, onOpenSavings }: { snapshot: FinanceSnapshot; onOpenSavings: () => void }) {
   const rupiah = useRupiah()
   return <div className="dashboard-savings-pockets">
-    <button type="button" className="dashboard-savings-pocket" onClick={onOpenSavings} aria-label={`Sisa ${rupiah(snapshot.savings.sisaBalance)}, buka Tabungan`}>
+    <button type="button" className="dashboard-savings-pocket" onClick={onOpenSavings} aria-label={`Sisa ${rupiah(snapshot.savings.sisaBalance)}, buka Kantong`}>
       <span className="dashboard-savings-pocket__top"><span>Sisa</span><ChevronRight size={15} aria-hidden="true" /></span>
       <strong className="font-tabular">{rupiah(snapshot.savings.sisaBalance)}</strong>
       <small>Otomatis dari saldo akhir periode</small>
     </button>
-    <button type="button" className="dashboard-savings-pocket" onClick={onOpenSavings} aria-label={`Dari Allocation ${rupiah(snapshot.savings.allocationBalance)}, buka Tabungan`}>
+    <button type="button" className="dashboard-savings-pocket" onClick={onOpenSavings} aria-label={`Dari Allocation ${rupiah(snapshot.savings.allocationBalance)}, buka Kantong`}>
       <span className="dashboard-savings-pocket__top"><span>Dari Allocation</span><ChevronRight size={15} aria-hidden="true" /></span>
       <strong className="font-tabular">{rupiah(snapshot.savings.allocationBalance)}</strong>
       <small>Tabungan rencana &amp; tujuan</small>

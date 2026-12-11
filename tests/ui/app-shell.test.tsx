@@ -43,7 +43,7 @@ describe('AppShell routing', () => {
   it.each([
     ['/', 'Beranda'],
     ['/riwayat', 'Riwayat'],
-    ['/tabungan', 'Tabungan'],
+    ['/tabungan', 'Kantong'],
     ['/atur', 'Atur'],
     ['/pin', 'Beranda'],
     ['/onboarding', 'Beranda'],
@@ -55,8 +55,8 @@ describe('AppShell routing', () => {
   it('redirects unknown paths to the dashboard', async () => {
     const user = userEvent.setup()
     shell('/tidak-ada')
-    await user.click(screen.getByRole('link', { name: /Tabungan/ }))
-    await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'Tabungan' })).toBeVisible())
+    await user.click(screen.getByRole('link', { name: /Kantong/ }))
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'Kantong' })).toBeVisible())
   })
 })
 
@@ -74,7 +74,7 @@ describe('root navigation', () => {
     const scroll = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
     try {
       const { container } = shell('/')
-      for (const [tab, title] of [['Tabungan', 'Tabungan'], ['Riwayat', 'Riwayat'], ['Home', 'Beranda'], ['Atur', 'Atur']]) {
+      for (const [tab, title] of [['Kantong', 'Kantong'], ['Riwayat', 'Riwayat'], ['Home', 'Beranda'], ['Atur', 'Atur']]) {
         await act(async () => { fireEvent.click(screen.getByRole('link', { name: tab, exact: true })) })
         expect(screen.getByRole('heading', { name: title, level: 1 })).toBeInTheDocument()
         expect(container.querySelectorAll('.tab-content')).toHaveLength(1)
@@ -92,10 +92,10 @@ describe('root navigation', () => {
     shell('/')
     const nav = screen.getByRole('navigation', { name: 'Navigasi utama' })
     const items = within(nav).getAllByRole('link')
-    expect(items.map(item => item.textContent)).toEqual(['Home', 'Riwayat', 'Tabungan', 'Atur'])
+    expect(items.map(item => item.textContent)).toEqual(['Home', 'Riwayat', 'Kantong', 'Atur'])
     expect(within(nav).getByRole('button', { name: 'Tambah transaksi' })).toBeEnabled()
     expect(within(nav).getByRole('link', { name: /Home/ })).toHaveAttribute('aria-current', 'page')
-    expect(within(nav).getByRole('link', { name: /Tabungan/ })).not.toHaveAttribute('aria-current')
+    expect(within(nav).getByRole('link', { name: /Kantong/ })).not.toHaveAttribute('aria-current')
   })
 
   it('keeps the developer playground outside the root navigation', () => {

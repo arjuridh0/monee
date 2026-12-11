@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react'
 import { getToday, isValidDateStr } from '@/core/finance/period'
 import './date-field.css'
@@ -51,7 +51,7 @@ export function DateField({ label, value, onChange, min, max, disabled = false, 
     return () => document.removeEventListener('pointerdown', outside)
   }, [open])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!open) return
     let activeEffect = true
     function clampToDialog() {
